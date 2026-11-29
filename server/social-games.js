@@ -10,8 +10,10 @@ const drawingWords=[['منارة','Lighthouse'],['سلحفاة','Turtle'],['با
   ['بركان','Volcano'],['قارب','Boat'],['روبوت','Robot'],['قمر','Moon'],['مفتاح','Key'],['فراشة','Butterfly']];
 const clean=value=>typeof value==='string'?value.replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,100):'';
 const normal=value=>clean(value).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\s]+/g,'').replace(/[أإآ]/g,'ا');
-const artValid=art=>Array.isArray(art)&&art.length>0&&art.length<=1120&&art.every(item=>
-  Number.isInteger(item)&&item>=-1&&item<=4095)&&art.some(item=>item>=0);
+const artValid=art=>Array.isArray(art)&&art.length>0&&art.length<=1120&&art.every(item=>{
+  if(Number.isInteger(item))return item>=-1&&item<=4095;
+  return item&&Number.isInteger(item.p)&&item.p>=0&&item.p<=4095&&typeof item.c==='string'&&/^#[0-9a-f]{6}$/i.test(item.c)&&Number.isInteger(item.w)&&item.w>=1&&item.w<=12;
+})&&art.some(item=>Number.isInteger(item)?item>=0:item?.p>=0);
 
 export function socialGames({shuffle,base,advance,finish,active,view}){
   const undercover={
@@ -113,5 +115,51 @@ export function socialGames({shuffle,base,advance,finish,active,view}){
         scores:state.scores,album:state.finished?state.album:[]}});
     }
   };
-  return [['undercover',undercover],['sketch',sketch]];
+  const codenames={
+    humanOnly:true, deadlineSeconds:(_s,c)=>c||90, timeoutMove:()=>({type:'timeout'}),
+    start(players){
+      const words=[['قمر','Moon'],['مفتاح','Key'],['نهر','River'],['تاج','Crown'],['ثلج','Snow'],['نجم','Star'],['قلعة','Castle'],['بحر','Sea'],['عين','Eye'],['صندوق','Box'],['طائرة','Plane'],['ذهب','Gold'],['حديقة','Garden'],['صحراء','Desert'],['كتاب','Book'],['مطر','Rain'],['موسيقى','Music'],['جسر','Bridge'],['نار','Fire'],['وردة','Rose'],['قطار','Train'],['شمس','Sun'],['مسرح','Stage'],['طبيب','Doctor'],['مدينة','City']];
+      const colors=shuffle([
+        ...Array(8).fill('red'),
+        ...Array(7).fill('blue'),
+        ...Array(9).fill('neutral'),
+        'assassin'
+      ]);
+      const board=shuffle(words).map((word,i)=>({word,team:colors[i],revealed:false}));
+      const teams=players.map((_,i)=>i%2?'blue':'red');
+      const captains={red:teams.indexOf('red'),blue:teams.indexOf('blue')};
+      return {...base(players),kind:'codenames',phase:'clue',board,teams,turnTeam:'red',captains,clue:null,guessesRemaining:0,remaining:{red:8,blue:7},scores:{red:0,blue:0},winner:null};
+    },
+    move(state,id,input,{automated}={}){
+      const seat=state.players.indexOf(id); if(seat<0||state.finished||!input||typeof input!=='object')return null;
+      const team=state.teams[seat], captain=state.captains[state.turnTeam]===seat, timed=automated&&input.type==='timeout';
+      if(state.phase==='clue'){
+        if(!timed&&(!captain||team!==state.turnTeam||input.type!=='clue'||typeof input.word!=='string'||!input.word.trim()||!Number.isInteger(input.count)||input.count<0||input.count>9))return null;
+        state.clue=timed?{word:'pass',count:0}: {word:input.word.trim().slice(0,32),count:input.count};
+        state.guessesRemaining=timed?1:Math.min(9,state.clue.count+1);
+        state.suggestions=[];
+        state.phase='reveal'; return state;
+      }
+      if(state.phase==='reveal'){
+        if(!timed&&(!state.clue||team!==state.turnTeam||captain||!['suggest','reveal','pass'].includes(input.type)))return null;
+        if(!timed&&input.type==='pass'){state.turnTeam=state.turnTeam==='red'?'blue':'red';state.phase='clue';state.clue=null;state.guessesRemaining=0;return state;}
+        if(!timed&&(!Number.isInteger(input.index)||!state.board[input.index]||state.board[input.index].revealed||state.guessesRemaining<=0))return null;
+        if(!timed&&input.type==='suggest'){
+          state.suggestions??=[];
+          const previous=state.suggestions[seat];
+          state.suggestions[seat]=previous===input.index?null:input.index;
+          return state;
+        }
+        if(!timed&&state.suggestions?.[seat]!==input.index)return null;
+        const card=state.board[timed?state.board.findIndex(c=>!c.revealed):input.index]; if(!card)return null; card.revealed=true;
+        state.guessesRemaining=Math.max(0,state.guessesRemaining-1);
+        if(card.team==='assassin'){state.winner=state.turnTeam==='red'?'blue':'red';state.scores[state.winner]+=1;return finish(state,state.players.flatMap((_,i)=>state.teams[i]===state.winner?[i]:[]));}
+        if(card.team===state.turnTeam){state.remaining[state.turnTeam]--;state.scores[state.turnTeam]+=1;if(state.remaining[state.turnTeam]<=0)return finish(state,state.players.flatMap((_,i)=>state.teams[i]===state.turnTeam?[i]:[]));if(state.guessesRemaining>0)return state;}
+        state.turnTeam=state.turnTeam==='red'?'blue':'red';state.phase='clue';state.clue=null;return state;
+      }
+      return null;
+    },
+    view(state,id){const seat=state.players.indexOf(id);const teams=state.teams??state.players.map((_,i)=>i%2?'blue':'red');const captains=state.captains??{red:0,blue:1};const captain=seat>=0&&captains[teams[seat]]===seat;const canAct=seat>=0&&!state.finished&&teams[seat]===state.turnTeam&&(state.phase==='clue'?captain:!captain);return view(state,id,{active:canAct,party:{kind:'codenames',phase:state.phase,suggestions:canAct&&state.phase==='reveal'?Object.fromEntries(state.players.flatMap((player,index)=>Number.isInteger(state.suggestions?.[index])?[[player,state.suggestions[index]]]:[])):{},board:(state.board??[]).map(({word,team,revealed})=>({word,revealed,team:captain||revealed?team:undefined})),team:teams[seat],captain:captains[teams[seat]]===seat,turnTeam:state.turnTeam??'red',clue:state.clue,guessesRemaining:state.guessesRemaining??0,remaining:state.remaining??{red:8,blue:7},scores:state.scores??{red:0,blue:0}}});}
+  };
+  return [['undercover',undercover],['codenames',codenames]];
 }

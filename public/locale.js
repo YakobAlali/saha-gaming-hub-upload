@@ -6,14 +6,15 @@ const newGames={
  hearts:[['هارتس','ورق','تفادَ القلوب وملكة البستوني في 13 أكلة.','ابدأ باثنين السباتي واتبع النوع متى قدرت. كل قلب بنقطة وملكة البستوني بـ13. جمع كل العقوبات ينقل 26 نقطة للآخرين. الأقل عقوبة يفوز.'],['Hearts','Cards','Avoid hearts and the queen of spades across 13 tricks.','Lead the two of clubs, then follow suit when possible. Hearts cost one, the queen of spades costs 13. Taking all penalties gives 26 to everyone else. Lowest score wins the deal.']],
  spades:[['سبيدز','ورق','توقّع أكلات فريقك والعب بالبستوني كطرنيب دائم.','أعلن عدد الأكلات المتوقع، واتبع النوع لو تقدر. البستوني أقوى نوع. احسب المضاعفات وإعلان الصفر بعد 13 أكلة. أعلى فريق يفوز بالتوزيعة.'],['Spades','Cards','Bid tricks with a partner. Spades are always trump.','Bid the tricks you expect, follow suit if possible, and use spades to trump. Contract and nil scores are settled after 13 tricks. Highest team wins the deal.']],
  undercover:[['خارج الدائرة','جماعية','اكتب تلميحاً واكشف اللاعب اللي يجهل الكلمة.','كل لاعب يعطي تلميحاً. أصحاب الكلمة يصوّتون على المندس. إذا انكشف، عنده فرصة أخيرة لاختيار الكلمة من القائمة.'],['Outside the Circle','Party','Give a clue and find the player without the word.','Every player gives a clue. Players who know the word vote for the outsider. If caught, the outsider has one final chance to identify the word.']],
- sketch:[['مرسم الأصدقاء','جماعية','ارسم وخمّن أو مرّر الفكرة بين الرسامين.','اختر الرسم والتخمين لتبادل دور الرسام، أو السلسلة لكتابة وصف ورسمه ثم تخمينه. تظهر نتيجة السلسلة في المعرض الختامي.'],['Sketch Room','Party','Draw and guess, or pass an idea through a drawing chain.','Choose Draw and Guess to take turns drawing, or Relay to write a prompt, draw it, and guess the drawing. The relay ends with a shared gallery.']]
+ codenames:[['كود نيمز','كلمات جماعية','أعطِ تلميحات ذكية واكشف كلمات فريقك.','اختر لغة الجولة عند إنشاء الغرفة. ينقسم اللاعبون إلى فريقين، وقائد كل فريق يعطي تلميحاً، والفريق يختار الكلمات المناسبة ويتجنب كلمة الخطر.'],['Codenames','Team word game','Give clever clues and reveal your team words.','Choose the round language when creating the room. Split into two teams, give clues, reveal matching words, and avoid the assassin.']],
 };
 const extra={
+ codenamesBlue:['الفريق الأزرق','BLUE TEAM'],codenamesRed:['الفريق الأحمر','RED TEAM'],codenamesOperatives:['العملاء','OPERATIVES'],codenamesSpymasters:['قادة الفريق','SPYMASTERS'],codenamesWaiting:['بانتظار قائد الفريق','WAITING FOR SPYMASTER'],codenamesClue:['التلميح','CLUE'],codenamesCaptain:['قائد الفريق','SPYMASTER'],codenamesAgent:['عميل','OPERATIVE'],
  shipEnter:['دخول السفينة','Enter ship'],
  amongBrowserDescription:['نسخة المتصفح الجماهيرية. العب مع البوتات أو أنشئ غرفة لأصدقائك.','Browser fan edition. Play with bots or host a room for friends.'],
  filter_deduction:['استنتاج اجتماعي','Social deduction'],
  settingsUserId:['معرّف ساحة الثابت','Permanent Saha ID'],settingsTheme:['مظهر الموقع','Site appearance'],settingsTheme_dark:['داكن','Dark'],settingsTheme_light:['فاتح','Light'],
- settingsTheme_system:['حسب الجهاز','System'],settingsAccent:['لون التمييز','Accent color'],
+ settingsTheme_system:['حسب الجهاز','System'],settingsAccent:['لون التمييز','Accent color'],roomPanelHover:['إخفاء قائمة الغرفة وفتحها عند تمرير المؤشر','Collapse room list and open it on hover'],sidebarMode:['طريقة الشريط الجانبي','Sidebar behavior'],sidebarMode_none:['ثابت','Always visible'],sidebarMode_hover:['يفتح عند اقتراب الماوس','Open on hover'],sidebarMode_button:['زر فتح وإغلاق','Toggle with top button'],
  reportType:['نوع التذكرة','Ticket type'],reportPlayer:['بلاغ عن لاعب','Report a player'],reportTarget:['معرّف ساحة للاعب','Player Saha ID'],
  reportReason:['سبب البلاغ','Report reason'],reportReason_abuse:['سب أو إساءة','Abusive language'],reportReason_harassment:['مضايقة','Harassment'],
  reportReason_cheating:['غش','Cheating'],reportReason_spam:['إزعاج أو رسائل متكررة','Spam'],reportReason_other:['سبب آخر','Other'],
@@ -35,7 +36,7 @@ const extra={
  importBioButton:['إضافة البايو يدويًا','Add bio manually'],
  staff_shopkeeper:['مسؤول المتجر','Shop steward'],sahaBadge_shopkeeper:['مسؤول متجر ساحة','Saha shop steward'],
  shopGrantPoints:['منح نقاط المتجر','Grant shop points'],shopGrantAmount:['عدد النقاط','Point amount'],
- shopGrantLimit:['وصلت الحد اليومي للمنح','Daily grant limit reached'],auditGroup_points:['نقاط المتجر','Shop points'],
+ shopGrantLimit:['وصلت الحد اليومي للمنح','Daily grant limit reached'],auditGroup_points:['كاش المتجر','Shop cash'],
  audit_grantPoints:['منح نقاط متجر','Shop points granted'],profileChooseDecoration:['زخرفة الأفاتار','Avatar decoration'],
  profileChooseEffect:['مؤثر البروفايل','Profile effect'],profileUnequipped:['بدون قطعة','None'],
  profileOwnedCosmetics:['قطعك من المتجر','Your shop items'],
@@ -112,17 +113,17 @@ const extra={
  partySend:['إرسال','Submit'],partyClear:['مسح الرسم','Clear drawing'],partyDone:['النتيجة','Results'],partyWaiting:['بانتظار دور اللاعب','Waiting for'],
  siteSince:['عضو في ساحة منذ','Saha member since'],
  replicaCoverTitle:['ريبلكا','Replica'],favoriteCoverPick:['مفضلة','Favorite'],favoriteCoverEdit:['اختيار الألعاب المفضلة','Choose favorite games'],
- favoriteCoverLimit:['الحد الأقصى أربع ألعاب','You can choose up to four games'],coverPlayerCount:['عدد اللاعبين','Player count'],
+ favoriteCoverLimit:['الحد الأقصى ٢٠ لعبة','You can choose up to 20 games'],coverPlayerCount:['عدد اللاعبين','Player count'],
  coverReplicaDescription:['اختر حرفاً واكتب إجابات في خمس فئات. العب بالعربية أو بالإنكليزية.','Pick a letter and find answers in five categories. Play in Arabic or English.'],
- shop:['المتجر','Shop'],shopBalance:['رصيد المتجر','Shop balance'],shopEmpty:['المتجر ينتظر أول مجموعة من العناصر.','The first collection has not been added yet.'],
- shopBuy:['شراء بالنقاط','Buy with points'],shopEquip:['استخدام','Equip'],shopUnequip:['إلغاء الاستخدام','Unequip'],
+ shop:['المتجر','Shop'],money:['فلوس','Cash'],shopBalance:['فلوس المتجر','Shop cash'],shopEmpty:['المتجر ينتظر أول مجموعة من العناصر.','The first collection has not been added yet.'],
+ shopBuy:['شراء بالفلوس','Buy with cash'],shopEquip:['استخدام','Equip'],shopUnequip:['إلغاء الاستخدام','Unequip'],
  shopWish:['أضف للأمنيات','Add to wishlist'],shopUnwish:['أزل من الأمنيات','Remove from wishlist'],
- shopGift:['أرسل هدية','Send gift'],shopGiftTo:['اختر صديقاً','Choose a friend'],
+ shopGift:['أرسل هدية','Send gift'],shopGiftTo:['اختر صديقاً','Choose a friend'],shopGiftNoFriends:['أضف صديقاً أولاً لإرسال هدية','Add a friend first to send a gift'],
  shopGiftSent:['تم إرسال الهدية','Gift sent'],shopPurchased:['تم الشراء','Purchase complete'],
- shopFunds:['رصيدك ما يكفي','Insufficient points'],shopOwned:['العنصر موجود في المجموعة بالفعل','Item already owned'],
+ shopFunds:['فلوسك ما تكفي','Not enough cash'],shopOwned:['العنصر موجود في المجموعة بالفعل','Item already owned'],
  shopUnavailable:['العنصر غير متاح','Item unavailable'],
  profileTab_card:['البروفايل','Profile'],profileTab_board:['اللوحة','Board'],profileTab_recent:['النشاط','Activity'],profileTab_wishlist:['الأمنيات','Wishlist'],
- profileEmptyBoard:['ما أضفت ألعاب مفضلة','No favorite games yet'],profileChooseFavorites:['اختر حتى أربع ألعاب مفضلة','Choose up to four favorite games'],
+ profileEmptyBoard:['ما أضفت ألعاب مفضلة','No favorite games yet'],profileChooseFavorites:['اختر حتى ٢٠ لعبة مفضلة','Choose up to 20 favorite games'],
  profileEmptyRecent:['ما فيه مباريات حديثة مسجّلة','No recent matches recorded'],profileEmptyWish:['قائمة الأمنيات فارغة','The wishlist is empty'],
  profilePrivateSection:['هذا القسم خاص','This section is private'],profileWin:['فوز','Win'],discordSince:['على Discord منذ','On Discord since'],
  profile_visibility_board:['الألعاب المفضلة','Favorite games'],profile_visibility_wishlist:['قائمة الأمنيات','Wishlist'],
@@ -149,7 +150,7 @@ const extra={
  profile_image:['الغلاف المستورد','Imported cover'],profile_solid:['لون مخصص','Custom color'],
  profile_dusk:['غسق','Dusk'],profile_ocean:['محيط','Ocean'],profile_grove:['غابة','Grove'],profile_pattern:['نمط هندسي','Geometric pattern'],
  profile_slate:['رمادي هادئ','Slate'],profile_midnight:['منتصف الليل','Midnight'],profile_tinted:['بلون التمييز','Accent tint'],searchName:['اسم المستخدم أو اسم العرض','Username or display name'],
- friends:['الأصدقاء','Friends'],requests:['طلبات الصداقة','Friend requests'],inviteFriend:['ادعُ صديقاً','Invite a friend'],sentInvite:['أُرسلت الدعوة','Invitation sent'],roomInvitation:['دعوة للعب','Room invitation'],gameLanguage:['لغة الجولة','Game language'],importDiscord:['استيراد مظهر Discord','Import Discord appearance'],clearImages:['إزالة الصورة والغلاف','Remove avatar and banner'],importLogin:['سجّل الدخول مجدداً لجلب مظهرك من Discord','Sign in again to fetch your Discord appearance'],importHint:['يستورد اسم العرض والصورة والغلاف واللون، ويضيف الروابط العامة المدعومة بعد موافقتك. Discord ما يرسل البايو مع الاستيراد. انسخه من Discord والصقه هنا.','Imports your display name, avatar, banner, accent, and supported public connections after you authorize. Discord does not send the bio with the import. Copy it from Discord and paste it here.']
+ friends:['الأصدقاء','Friends'],requests:['طلبات الصداقة','Friend requests'],friendRequest:['طلب صداقة','Friend request'],inviteFriend:['ادعُ صديقاً','Invite a friend'],sentInvite:['أُرسلت الدعوة','Invitation sent'],roomInvitation:['دعوة للعب','Room invitation'],gameLanguage:['لغة الجولة','Game language'],importDiscord:['استيراد مظهر Discord','Import Discord appearance'],clearImages:['إزالة الصورة والغلاف','Remove avatar and banner'],importLogin:['سجّل الدخول مجدداً لجلب مظهرك من Discord','Sign in again to fetch your Discord appearance'],importHint:['يستورد اسم العرض والصورة والغلاف واللون، ويضيف الروابط العامة المدعومة بعد موافقتك. Discord ما يرسل البايو مع الاستيراد. انسخه من Discord والصقه هنا.','Imports your display name, avatar, banner, accent, and supported public connections after you authorize. Discord does not send the bio with the import. Copy it from Discord and paste it here.']
 };
 
 export const translate=(language,key)=>(newGames[key]??extra[key])?.[language==='ar'?0:1] ??
