@@ -27,13 +27,14 @@ export function renderReplica(room,{t,safe,viewerId}){
         '<span class="word-letter'+(used?' word-used':'')+(letter===word.letter?' word-current':'')+'">'+safe(letter)+'</span>';
     }).join('')+'</div>';
   const formKey=safe(match.matchId+':'+word.round+':'+phase);
-  const write=match.active ? '<form class="word-form" data-word="answers" data-word-key="'+formKey+'">'+fields.map(field=>
-    '<label><span>'+mark(field)+t('word_'+field)+'</span><input name="'+field+'" maxlength="50" lang="'+word.language+'" dir="'+(word.language==='ar'?'rtl':'ltr')+
-    '" autocomplete="off" autocapitalize="words" spellcheck="false"></label>').join('')+'<button type="submit" class="button primary">'+t('wordSubmit')+'</button></form>' :
+  const write=match.active ? '<form class="word-form" data-word="answers" data-stepper="true" data-word-key="'+formKey+'">'+fields.map((field,index)=>
+    '<label data-word-field="'+field+'"'+(index?' hidden':'')+'><span>'+mark(field)+t('word_'+field)+'</span><input name="'+field+'" maxlength="50" lang="'+word.language+'" dir="'+(word.language==='ar'?'rtl':'ltr')+
+    '" autocomplete="off" autocapitalize="words" spellcheck="false"></label>').join('')+'<button type="button" class="button secondary" data-word-next>'+t('wordNext')+'</button><button type="submit" class="button primary" hidden>'+t('wordSubmit')+'</button></form>' :
     '<p class="word-wait">'+t(room.role==='spectator'?'wordHidden':'wordLocked')+'</p>';
   const tab='<div class="word-review">'+room.members.map((member,seat)=>{
     const entries=word.entries.filter(row=>row.seat===seat);
-    return '<article class="word-answer-card"><h3>'+formatName(member.id)+'</h3><dl>'+entries.map(entry=>{
+      const submitted=entries.find(entry=>entry.elapsedMs!==null)?.elapsedMs;
+      return '<article class="word-answer-card"><h3>'+formatName(member.id)+(submitted!==undefined&&submitted!==null?'<small class="word-answer-time">'+number((submitted/1000).toFixed(1))+'ث</small>':'')+'</h3><dl>'+entries.map(entry=>{
       const code=entry.seat*5+entry.column;
       const vote=phase==='review'&&match.active&&member.id!==viewerId&&entry.valid;
       return '<div><dt>'+mark(entry.field)+t('word_'+entry.field)+'</dt><dd><bdi>'+safe(entry.value||'—')+'</bdi>'+

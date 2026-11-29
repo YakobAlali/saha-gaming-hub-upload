@@ -1,3 +1,4 @@
+import {validDisplayStyle} from '../public/display-style.js';
 import {nameStyles,frames,isThemeColor} from '../public/profile-theme.js';
 import {latestGames} from './activity.js';
 import {profileBadges} from './badges.js';
@@ -41,7 +42,7 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
   }
   function accountTheme(p){
     return {themeTop:p.profileThemeTop??'',themeBottom:p.profileThemeBottom??'',
-      nameStyle:p.profileNameStyle??'default',frame:p.profileFrame??'none'};
+      displayStyle:p.profileDisplayStyle??null,cardEffect:p.profileCardEffect??'none',nameStyle:p.profileNameStyle??'default',frame:p.profileFrame??'none'};
   }
   function view(p,viewer){
     const self=viewer===p.id;
@@ -53,7 +54,19 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
     const activity=presence(p.id);
     const badges=earnedBadges(p);
     const images=Object.fromEntries(store.images.list(p.id).map(({kind,revision})=>[kind,imagePath(p.id,kind,revision)]));
-    return {...summary(p),achievements:[...profileBadges(store,p,ownerId,can('stats')),...(['helper','shopkeeper','moderator','admin'].includes(staff.role(p))?[{id:staff.role(p)}]:[])],images,avatar:p.profileAvatar||'',banner:p.profileBanner||'',accent:p.profileAccent??'#b087ee',...accountCosmetics(p),...accountTheme(p),
+    const earned=[...profileBadges(store,p,ownerId,can('stats')),...(['helper','shopkeeper','moderator','admin'].includes(staff.role(p))?[{id:staff.role(p)}]:[])];
+    const order=p.profileBadgeOrder??[];
+    const hidden=p.profileHiddenBadges??[];
+    const rank=id=>order.includes(id)?order.indexOf(id):order.length;
+    const achievements=earned.filter(b=>!hidden.includes(b.id)).sort((a,b)=>rank(a.id)-rank(b.id));
+    const variety=Object.values(p.gameStats??{}).filter(game=>game.played>0).length;
+    if(variety>=2&&(self||can('stats'))){
+      const badge={id:'variety',value:variety};
+      earned.push(badge);
+      if(!hidden.includes(badge.id))achievements.push(badge);
+    }
+    achievements.sort((a,b)=>rank(a.id)-rank(b.id));
+    return {...summary(p),achievements,...(self?{badgeCollection:earned,badgeOrder:order,hiddenBadges:hidden}:{}),images,avatar:p.profileAvatar||'',banner:p.profileBanner||'',accent:p.profileAccent??'#b087ee',...accountCosmetics(p),...accountTheme(p),
       ...(p.siteJoinedAt?{siteJoinedAt:p.siteJoinedAt}:{}),
       bannerStyle:p.profileBannerStyle??'image',bannerColor:p.profileBannerColor??p.profileAccent??'#b087ee',
       cardTheme:p.profileCardTheme??'slate',presence:activity.state,
@@ -64,7 +77,7 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
       ...(can('board')?{favorites:p.profileFavorites??[]}:{}),
       ...(can('wishlist')?{wishlist:shopCatalog.filter(item=>p.shopWishlist?.includes(item.id)).map(({id,name,type,price,style})=>({id,name,type,price,style}))}:{}),
       ...(can('links')?{links:p.profileLinks??{}}:{}),
-      ...(self?{privacy,cosmeticItems:shopCatalog.filter(item=>p.shopItems?.includes(item.id)),cosmeticSelection:p.shopEquipped??{},earnedBadges:badges,canImport:Boolean(p.discordAppearance),email:p.recoveryEmail??'',friends:friendsList(p.id)}:{
+      ...(self?{privacy,cosmeticItems:shopCatalog.filter(item=>p.shopItems?.includes(item.id)),cosmeticSelection:p.shopEquipped??{},earnedBadges:badges,canImport:Boolean(p.discordAppearance),discordDecorationAsset:p.discordAppearance?.decorationAsset??'',discordDecorationSkuId:p.discordAppearance?.decorationSkuId??'',email:p.recoveryEmail??'',friends:friendsList(p.id)}:{
         relationship:friends?'friends':link?.status==='pending'?(link.from===viewer?'outgoing':'incoming'):'none'
       })
     };
@@ -118,6 +131,12 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
     if(bannerStyles.includes(data?.bannerStyle)&&(data.bannerStyle!=='upload'||store.images.list(profile.id).some(image=>image.kind==='banner')))patch.profileBannerStyle=data.bannerStyle;
     if(cardThemes.includes(data?.cardTheme))patch.profileCardTheme=data.cardTheme;
     if(nameStyles.includes(data?.nameStyle))patch.profileNameStyle=data.nameStyle;
+    if(data?.displayStyle!==undefined){
+      if(!validDisplayStyle(data.displayStyle))return 'profileThemeInvalid';
+      const {font,ink,first,second}=data.displayStyle;
+      patch.profileDisplayStyle={font,ink,first,second};
+    }
+    if(['none','shine','float','starlight','aurora'].includes(data?.cardEffect))patch.profileCardEffect=data.cardEffect;
     if(frames.includes(data?.frame))patch.profileFrame=data.frame;
     if(data?.customTheme===false){patch.profileThemeTop='';patch.profileThemeBottom='';}
     else if(data?.customTheme===true){
@@ -125,8 +144,11 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
       patch.profileThemeTop=data.themeTop;
       patch.profileThemeBottom=data.themeBottom;
     }
+    for(const [field,key] of [['badgeOrder','profileBadgeOrder'],['hiddenBadges','profileHiddenBadges']]){
+      if(Array.isArray(data?.[field]))patch[key]=[...new Set(data[field].filter(id=>typeof id==='string'&&/^[a-z]{1,24}$/.test(id)))].slice(0,40);
+    }
     if(Array.isArray(data?.featuredBadges))patch.featuredBadges=earnedBadges(profile).filter(id=>data.featuredBadges.includes(id));
-    if(Array.isArray(data?.favorites))patch.profileFavorites=[...new Set(data.favorites.filter(id=>catalog.some(game=>game.id===id)))].slice(0,4);
+    if(Array.isArray(data?.favorites))patch.profileFavorites=[...new Set(data.favorites.filter(id=>catalog.some(game=>game.id===id)))].slice(0,20);
     if(data?.privacy&&typeof data.privacy==='object'){
       const next=rules(profile);
       for(const field of Object.keys(defaults)) if(levels.includes(data.privacy[field])) next[field]=data.privacy[field];
@@ -172,20 +194,24 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
     if(!get(id)||!imageKinds.includes(kind)||!uuid.test(revision))return res.sendStatus(404);
     const image=store.images.get(id,kind,revision);
     if(!image)return res.sendStatus(404);
-    res.set({'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=300'});
+    res.set({'Content-Type':Buffer.from(image.bytes).subarray(0,3).toString()==='GIF'?'image/gif':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=300'});
     return res.send(Buffer.from(image.bytes));
   });
-  const imageBody=express.raw({type:'image/jpeg',limit:'1mb',inflate:false});
+  const jpegBody=express.raw({type:'image/jpeg',limit:'1mb',inflate:false});
+  const gifBody=express.raw({type:'image/gif',limit:'10mb',inflate:false});
   app.put('/auth/discord/profile-image/:kind',(req,res)=>{
     if(!guard(req,res))return;
     const id=read(req,res);
     if(!id)return res.status(401).json({error:'discordLogin'});
     const {kind}=req.params;
     if(!imageKinds.includes(kind))return res.status(404).json({error:'profileImageInvalid'});
-    return imageBody(req,res,error=>{
+    const gif=req.is('image/gif');
+    return (gif?gifBody:jpegBody)(req,res,error=>{
       if(error)return res.status(error.status===413?413:400).json({error:error.status===413?'profileImageLarge':'profileImageInvalid'});
       const bytes=req.body;
-      if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes.at(-2)!==255||bytes.at(-1)!==217){
+      const validGif=Buffer.isBuffer(bytes)&&bytes.length>=14&&['GIF87a','GIF89a'].includes(bytes.toString('ascii',0,6))&&bytes.readUInt16LE(6)>0&&bytes.readUInt16LE(8)>0&&bytes.readUInt16LE(6)*bytes.readUInt16LE(8)<=16000000&&bytes.at(-1)===59;
+      const validJpeg=Buffer.isBuffer(bytes)&&bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217;
+      if(gif?!validGif:!validJpeg){
         return res.status(400).json({error:'profileImageInvalid'});
       }
       store.images.put(id,kind,randomUUID(),bytes);

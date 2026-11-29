@@ -4,7 +4,7 @@ export const labels={instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',twi
 
 const fields=['bio','stats','links','activity','board','games','wishlist'];
 
-export function renderSettings({owner,loading,message,t,safe,language,soundMuted,siteTheme='dark',siteAccent=siteAccents[0],hash=location.hash}){
+export function renderSettings({owner,loading,message,t,safe,language,soundMuted,siteTheme='dark',siteAccent=siteAccents[0],roomPanelHover=false,sidebarMode='none',hash=location.hash}){
   const active=hash==='#settings/privacy'?'privacy':hash==='#settings/links'?'links':'general';
   const sections=[['general','settingsGeneral','#settings'],['privacy','settingsPrivacy','#settings/privacy'],['links','profileLinks','#settings/links']];
   const navigation='<nav class="settings-nav" aria-label="'+t('settings')+'">'+sections.map(([id,label,url])=>
@@ -20,6 +20,8 @@ export function renderSettings({owner,loading,message,t,safe,language,soundMuted
       '<label>'+t('settingsTheme')+'<select data-site-theme>'+siteThemes.map(theme=>'<option value="'+theme+'"'+
       (siteTheme===theme?' selected':'')+'>'+t('settingsTheme_'+theme)+'</option>').join('')+'</select></label>'+
       '<label>'+t('settingsAccent')+'<input type="color" data-site-accent value="'+(validAccent(siteAccent)?siteAccent:siteAccents[0])+'"></label>'+
+      '<label class="settings-toggle"><input type="checkbox" data-room-panel-hover'+(roomPanelHover?' checked':'')+'> '+t('roomPanelHover')+'</label>'+ 
+      '<label>'+t('sidebarMode')+'<select data-sidebar-mode><option value="none"'+(sidebarMode==='none'?' selected':'')+'>'+t('sidebarMode_none')+'</option><option value="hover"'+(sidebarMode==='hover'?' selected':'')+'>'+t('sidebarMode_hover')+'</option><option value="button"'+(sidebarMode==='button'?' selected':'')+'>'+t('sidebarMode_button')+'</option></select></label>'+ 
       '</div><p>'+t('settingsDevice')+'</p>'+(owner?'<div class="settings-user-id"><span>'+t('settingsUserId')+'</span><code dir="ltr">'+safe(owner.publicId)+
       '</code><button class="button secondary" type="button" data-copy-profile-id="'+safe(owner.publicId)+'">'+t('profileCopyId')+'</button></div>':'')+'<div class="settings-session"><button class="button secondary" type="button" data-action="'+
       (owner?'accountLogout':'accountLogin')+'">'+t(owner?'discordLogout':'discordLogin')+'</button></div>';

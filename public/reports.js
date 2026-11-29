@@ -43,7 +43,7 @@ export function setupReports({route,render,t,safe,signedIn,prepareImage}){
     const group=form.querySelector('.report-player-fields');
     group.hidden=!player;
     group.disabled=!player;
-    form.elements.screenshot.accept=player?'image/jpeg,image/png,image/webp,video/mp4,video/webm':'image/jpeg,image/png,image/webp';
+    form.elements.screenshot.accept='image/jpeg,image/png,image/webp';
     form.elements.screenshot.value='';
   });
   document.addEventListener('submit',async event=>{
@@ -59,11 +59,10 @@ export function setupReports({route,render,t,safe,signedIn,prepareImage}){
     try{
       if(form.dataset.report==='new'){
         const file=fields.get('screenshot');
-        const video=values.kind==='player'&&['video/mp4','video/webm'].includes(file?.type);
-        if(video&&file.size>16*1024*1024)throw Error('reportFileLarge');
-        const image=await encode(video?file:await prepareImage(file,'report'));
+        if(!file?.type?.startsWith('image/'))throw Error('reportInvalid');
+        const image=await encode(await prepareImage(file,'report'));
         await send('',{title:values.title,description:values.description,kind:values.kind,target:values.target?.trim(),
-          reason:values.reason,image,mediaType:video?file.type:'image/jpeg'});
+          reason:values.reason,image,mediaType:'image/jpeg'});
         message='reportSent';
       }else if(form.dataset.report==='review'){
         await send('/review',{id:form.dataset.id,status:button.value});

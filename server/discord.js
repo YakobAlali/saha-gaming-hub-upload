@@ -21,7 +21,11 @@ function appearance(identity){
       name:String(identity.global_name||identity.username||'').trim().slice(0,24),
       avatar:asset('avatars',identity.avatar),banner:asset('banners',identity.banner),
       accent:Number.isInteger(identity.accent_color)&&identity.accent_color>=0&&identity.accent_color<=0xffffff
-        ? '#'+identity.accent_color.toString(16).padStart(6,'0') : null
+        ? '#'+identity.accent_color.toString(16).padStart(6,'0') : null,
+      decorationAsset:typeof identity.avatar_decoration_data?.asset==='string'
+        ? identity.avatar_decoration_data.asset : '',
+      decorationSkuId:typeof identity.avatar_decoration_data?.sku_id==='string'
+        ? identity.avatar_decoration_data.sku_id : ''
     };
 }
 

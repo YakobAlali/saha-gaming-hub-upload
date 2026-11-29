@@ -1,12 +1,12 @@
-const scales={tenure:[0,1,2,3,5,8,10],wins:[1,5,10,25,50,100,250],hours:[1,5,20,75,150,500,1000],
+const scales={variety:[2,5,10,15,20],tenure:[0,1,2,3,5,8,10],wins:[1,5,10,25,50,100,250],hours:[1,5,20,75,150,500,1000],
   gifter:[1,5,10,25,50,100],hunter:[1,3,5,10,25]};
 const metals=['#a7bbc9','#95cfaa','#75dcdb','#8faeff','#baa1ff','#f6a7db','#ffd589'];
 const plus=['bronze','silver','gold'];
 const stepsFor=id=>scales[id]??(plus.includes(id)?[1,2,3]:[]);
 
-const artIds=['og','owner','tenure','gifter','hunter','bronze','silver','gold','wins','hours','moderator','admin'];
+const artIds=['variety','og','owner','tenure','gifter','hunter','bronze','silver','gold','wins','hours','moderator','admin'];
 const mark=(id,tone,tier=0)=>{
-  const art=id==='helper'?'moderator':id==='shopkeeper'?'gifter':id;
+  const art=id==='variety'?'hunter':id==='helper'?'moderator':id==='shopkeeper'?'gifter':id;
   return '<span class="badge-art badge-art-'+id+' tier-'+tier+'" style="--gem:'+tone+
     '"><img src="/badge-art/'+art+'.png" alt="" draggable="false" decoding="async"></span>';
 };
@@ -19,7 +19,7 @@ export function badgeStrip(badges,{t,safe,num}){
     const progress=plus.includes(id)?plus.indexOf(id)+1:value;
     const tier=Math.max(0,steps.findLastIndex(n=>n<=progress));
     const next=steps[tier+1];
-    const name=t('sahaBadge_'+id);
+    const name=id==='variety'?(document.documentElement.lang==='ar'?'مستكشف الألعاب':'Game Explorer'):t('sahaBadge_'+id);
     const detail=value===undefined?'':id==='tenure'&&value===0?t('sahaBadgeNew'):num(value);
     const summary=name+(detail?' · '+detail:'')+(steps.length?' · '+t('badgeLevel')+' '+num(tier+1):'');
     const progressMarkup=steps.length?'<p>'+safe(next===undefined?t('badgeMax'):t('badgeNext')+' '+num(next))+'</p>'+

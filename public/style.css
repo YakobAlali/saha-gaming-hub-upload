@@ -21,6 +21,12 @@ i[data-icon]{width:1.12em;height:1.12em;display:inline-block;flex:none;backgroun
 .skip{position:fixed;inset-block-start:.5rem;inset-inline-start:.5rem;z-index:5;transform:translateY(-160%);padding:.5rem;background:var(--panel)}
 .skip:focus{transform:none}
 .sidebar{width:var(--sidebar);position:fixed;inset-block:0;inset-inline-start:0;background:#141416;border-inline-end:1px solid var(--edge);display:flex;flex-direction:column;padding:25px 16px;z-index:2}
+.sidebar-head{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:16px}.sidebar-head .brand{flex:1;min-width:0}.sidebar-head .sidebar-toggle{flex:none}
+.sidebar-toggle-glyph{display:block;width:20px;height:16px;border:2px solid currentColor;border-radius:2px;position:relative}
+.sidebar-toggle-glyph::after{content:'';position:absolute;inset-block:2px;inset-inline-start:5px;border-inline-start:2px solid currentColor}
+html[data-sidebar-collapsed] .sidebar-head{justify-content:flex-end;margin:0}
+html[data-sidebar-collapsed] .sidebar-head .sidebar-toggle{width:42px;height:42px;padding:0;margin-inline-end:-2px;transform:translateX(6px)}
+html[data-sidebar-collapsed] .sidebar-toggle-glyph{width:19px;height:15px}
 .brand{display:flex;align-items:center;gap:12px;padding-inline:7px;margin-bottom:40px}
 .brand img,.mobile-brand img{width:42px;height:42px}
 .brand b{font-size:1.32rem;display:block;line-height:1.1}
@@ -32,11 +38,21 @@ nav a:is(.active,:hover){background:#291e1a;color:#ff9b72;border-color:#3b2922}
 .connection-dot{width:8px;height:8px;border-radius:50%;background:#ae864e}
 .connected .connection-dot{background:#75d6a1;box-shadow:0 0 10px #75d6a14a}
 .shell{margin-inline-start:var(--sidebar)}
+html[data-sidebar-mode="hover"] .sidebar{transform:translateX(calc(-100% + 18px));transition:transform .2s ease}
+html[data-sidebar-mode="hover"] .sidebar:hover,html[data-sidebar-mode="hover"] .sidebar:focus-within{transform:translateX(0)}
+html[data-sidebar-mode="hover"] .shell{margin-inline-start:18px;transition:margin-inline-start .2s ease}
+html[data-sidebar-collapsed] .sidebar{width:58px;padding-inline:6px;overflow:hidden}
+html[data-sidebar-collapsed] .sidebar .brand img,html[data-sidebar-collapsed] .sidebar .brand span,html[data-sidebar-collapsed] .sidebar nav a span,html[data-sidebar-collapsed] .sidebar-foot span:not(.connection-dot){display:none}
+html[data-sidebar-collapsed] .sidebar nav a{justify-content:center;padding-inline:5px}
+html[data-sidebar-collapsed] .shell{margin-inline-start:58px}
+.sidebar-toggle{display:inline-flex}
+html[dir="rtl"][data-sidebar-mode="hover"] .sidebar{transform:translateX(100%)}
+html[dir="rtl"][data-sidebar-mode="hover"] .sidebar:hover,html[dir="rtl"][data-sidebar-mode="hover"] .sidebar:focus-within{transform:translateX(0)}
 .topbar{min-height:68px;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;padding:12px clamp(18px,3vw,44px);background:#141416}
 .breadcrumb{font-size:.92rem;color:var(--muted)}
 .top-actions,.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .notification-button{position:relative;min-width:52px;min-height:52px;padding:.55rem;font-size:1.3rem}.notification-button b{position:absolute;top:-5px;right:-5px;min-width:21px;height:21px;border-radius:999px;background:#ef6f86;color:#fff;font-size:.72rem;display:grid;place-items:center;border:2px solid var(--base)}
-#room-inbox{position:fixed;z-index:20;inset-block-start:92px;inset-inline-end:18px;width:min(560px,calc(100vw - 36px));min-height:220px;max-height:min(76vh,680px);overflow:auto;padding:20px;border:1px solid #b9a4ff66;border-radius:22px;background:linear-gradient(155deg,#25273b,#141622);box-shadow:0 22px 70px #000b}
+#room-inbox{position:fixed;z-index:30;inset-block-start:76px;inset-inline:18px auto;width:min(560px,calc(100vw - 36px));max-height:min(76vh,680px);overflow:auto;padding:20px;border:1px solid #b9a4ff66;border-radius:0 0 18px 18px;background:linear-gradient(155deg,#25273b,#141622);box-shadow:0 22px 70px #000b}
 #room-inbox article{padding:13px;border-bottom:1px solid #ffffff18}#room-inbox article:last-child{border-bottom:0}
 .top-avatar,.avatar{display:inline-grid;place-items:center;border-radius:50%;width:36px;height:36px;background:#352521;color:#ffad86;font-weight:700;flex:none}
 .mobile-brand{display:none}

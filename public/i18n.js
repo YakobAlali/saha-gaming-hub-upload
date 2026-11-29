@@ -8,7 +8,7 @@ const labels = {
   gameDescription:['تعرّف على الألعاب وقواعدها قبل اختيار غرفة.','Explore the games and read the rules before choosing a room.'], viewGames:['عرض المكتبة','Browse library'],
   publicRooms:['الغرف العامة','Public rooms'], publicDescription:['انضم إلى غرفة فيها مقعد متاح أو أنشئ غرفتك.','Take an open seat or create your own room.'],
   noRooms:['لا توجد غرف عامة حالياً','No public rooms yet'], noRoomsText:['أنشئ غرفة عامة ليجدها اللاعبون هنا.','Create a public room to list it here.'], roomFull:['ممتلئة','Full'],
-  points:['نقاط','Points'], rankDescription:['كل فوز يضيف ثلاث نقاط إلى رصيد اللاعب.','Each win adds three points to a player’s score.'],
+  points:['كاش','Cash'], rankDescription:['كل فوز يضيف كاش إلى رصيد اللاعب.','Each win adds cash to a player’s balance.'],
   noRank:['لا يوجد لاعبون في الترتيب بعد','No ranked players yet'], noRankText:['يظهر اللاعبون في الترتيب بعد دخول أول غرفة.','Players appear on the leaderboard after entering their first room.'], viewRanks:['عرض الترتيب','View leaderboard'],
   roomName:['اسم الغرفة','Room name'], nickname:['اسم العرض','Display name'], game:['اللعبة','Game'], roomCode:['رمز الغرفة','Room code'], listed:['إظهار الغرفة في قائمة الغرف العامة','List this room publicly'],
   close:['إغلاق','Close'], copy:['نسخ رابط الدعوة','Copy invite link'], copied:['تم نسخ رابط الدعوة.','Invite link copied.'], copyFailed:['انسخ رابط الدعوة من الحقل.','Copy the invite link from the field.'],

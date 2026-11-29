@@ -15,7 +15,8 @@ export function roomMembership({rooms,players,clean,invalid,id,identity,ensureFr
     do { code = randomBytes(4).toString('hex').toUpperCase(); } while (rooms[code]);
     if(!identity || !players[id].customDisplayName) players[id].name = nickname;
     const turnSeconds = timers.includes(data.turnSeconds) ? data.turnSeconds : 0;
-    const room = { code, name, turnSeconds, voiceEnabled:data.voiceEnabled!==false, botFill: data.botFill === true, game: game.id, listed: data.listed === true, capacity: game.max, host: id, allowSpectators: data.allowSpectators !== false, spectators: [], members: [{ id, ready: false }], chat: [], match: null };
+    const roundLanguage=(game.id==='codenames'||game.id.startsWith('replica-'))&&['ar','en'].includes(data.roundLanguage)?data.roundLanguage:null;
+    const room = { code, name, turnSeconds, roundLanguage, voiceEnabled:data.voiceEnabled!==false, botFill: data.botFill === true, game: game.id, listed: data.listed === true, capacity: game.max, host: id, allowSpectators: data.allowSpectators !== false, spectators: [], members: [{ id, ready: false }], chat: [], match: null };
     rooms[code] = room;
     return room;
   }
@@ -26,7 +27,7 @@ export function roomMembership({rooms,players,clean,invalid,id,identity,ensureFr
     if (!room) invalid('badCode');
     if (data.role === 'spectator') {
       if (!room.allowSpectators) invalid('spectatorsDisabled');
-      if (room.spectators.length >= 24) invalid('spectatorsFull');
+      if (room.spectators.length >= 200) invalid('spectatorsFull');
       if(!identity || !players[id].customDisplayName) players[id].name = named(data.nickname);
       room.spectators.push(id);
       return room;

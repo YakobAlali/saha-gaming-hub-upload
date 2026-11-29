@@ -8,7 +8,7 @@ services:
     healthCheckPath: /
     envVars:
       - key: DATA_FILE
-        value: /tmp/saha.db
+        value: /var/data/saha.db
       - key: DISCORD_CLIENT_ID
         sync: false
       - key: DISCORD_CLIENT_SECRET
@@ -19,3 +19,7 @@ services:
         value: 1567653785071779850
       - key: SAHA_NETWORK_KEY
         generateValue: true
+    disk:
+      name: saha-data
+      mountPath: /var/data
+      sizeGB: 1

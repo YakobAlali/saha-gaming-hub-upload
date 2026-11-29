@@ -3,17 +3,19 @@ import {randomUUID} from 'node:crypto';
 import {plusTiers} from './badges.js';
 
 const bodyText=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
-const imageLimit=1024*1024,videoLimit=16*1024*1024;
+const imageLimit=4*1024*1024,videoLimit=16*1024*1024;
 const reasons=['abuse','harassment','cheating','spam','other'];
 const userId=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const parseReport=express.json({limit:'22mb',inflate:false});
 
 function evidence(input,type){
-  const limit=type==='image/jpeg'?imageLimit:videoLimit;
+  const limit=type.startsWith('image/')?imageLimit:videoLimit;
   if(typeof input!=='string'||input.length>Math.ceil(limit/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(input))return null;
   const bytes=Buffer.from(input,'base64');
-  if(bytes.length<(type==='image/jpeg'?4:12)||bytes.length>limit)return null;
+  if(bytes.length<(type.startsWith('image/')?4:12)||bytes.length>limit)return null;
   if(type==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)return bytes;
+  if(type==='image/png'&&bytes.readUInt32BE(0)===0x89504e47&&bytes.readUInt32BE(4)===0x0d0a1a0a)return bytes;
+  if(type==='image/webp'&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP')return bytes;
   if(type==='video/mp4'&&bytes.toString('ascii',4,8)==='ftyp')return bytes;
   if(type==='video/webm'&&bytes.readUInt32BE(0)===0x1a45dfa3&&bytes.subarray(0,128).includes(Buffer.from('webm')))return bytes;
   return null;
@@ -53,7 +55,7 @@ export function installReports({app,store,identify,guard,ownerId,staff}){
       if(kind==='player'&&(!target||target===p.id||!players[target]?.discordId||!reasons.includes(reason)))
         return res.status(400).json({error:'reportPlayerInvalid'});
       const type=data.mediaType??'image/jpeg';
-      if(kind==='bug'&&type!=='image/jpeg')return res.status(400).json({error:'reportInvalid'});
+      if(kind==='bug'&&!['image/jpeg','image/png','image/webp'].includes(type))return res.status(400).json({error:'reportInvalid'});
       const bytes=evidence(data.image,type);
       if(!bytes)return res.status(400).json({error:'reportInvalid'});
       if(store.reports.count(p.id,Date.now()-24*3600000)>=5)return res.status(429).json({error:'reportRate'});

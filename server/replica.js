@@ -28,7 +28,10 @@ function table(state){
     const key=normalize(value,state.language);
     // The server validates alphabet/category shape here. A dictionary is used by
     // the client as a hint, but unknown proper nouns remain playable.
-    return {id,seat,column,field,value,key,valid:Boolean(key && key.startsWith(initial))};
+    const known=lexicon[state.language]?.[field];
+    const dictionaryOk=!state.strictValidation || !known || known.has(key);
+    const submittedAt=state.answers[seat]?._submittedAt??null;
+    return {id,seat,column,field,value,key,submittedAt,elapsedMs:submittedAt&&state.startedAt?Math.max(0,submittedAt-state.startedAt):null,valid:Boolean(key && key.startsWith(initial) && dictionaryOk)};
   })).flat();
 }
 
@@ -43,8 +46,14 @@ function finishReview(state){
     const key=row.field+'|'+row.key;
     frequencies.set(key,(frequencies.get(key)??0)+1);
   }
+  const fastest=new Map();
+  if(state.strictValidation) for(const row of approved) if(row.accepted&&row.key){
+    const current=fastest.get(row.field); const at=state.answers[row.seat]?._submittedAt??Number.MAX_SAFE_INTEGER;
+    if(current===undefined||at<current.at) fastest.set(row.field,{seat:row.seat,at});
+  }
   state.rows=approved.map(({key,accepted,...entry})=>{
-    const score=!accepted?0:frequencies.get(entry.field+'|'+key)>1?5:10;
+    const speed=state.strictValidation&&fastest.get(entry.field)?.seat===entry.seat?5:0;
+    const score=!accepted?0:(frequencies.get(entry.field+'|'+key)>1?5:10)+speed;
     state.scores[entry.seat]+=score;
     return {...entry,score};
   });
@@ -64,6 +73,7 @@ function startLetter(state,value){
   state.answers=state.players.map(()=>null);
   state.votes=state.players.map(()=>null);
   state.rows=[];
+  state.startedAt=Date.now();
 }
 
 export function replica(language){
@@ -79,6 +89,26 @@ export function replica(language){
     },
     timeoutMove(state){
       return {type:'timeout',phase:state.phase,round:state.round};
+    },
+    practiceMove(state,id){
+      const seat=state.players.indexOf(id);
+      if(seat<0)return null;
+      if(state.phase==='choose'&&seat===state.turn){
+        const next=alphabets[language].find(letter=>!state.used.includes(letter));
+        return next?{type:'letter',phase:state.phase,round:state.round,letter:next}:null;
+      }
+      if(state.phase==='write'&&!state.answers[seat]){
+        const initial=normalize(state.letter,language);
+        const values={};
+        for(const field of replicaFields){
+          const word=[...(lexicon[language]?.[field]??[])].find(item=>item.startsWith(initial));
+          values[field]=word??state.letter;
+        }
+        return {type:'answers',phase:state.phase,round:state.round,values};
+      }
+      if(state.phase==='review'&&!state.votes[seat])return {type:'review',phase:state.phase,round:state.round,flags:[]};
+      if(state.phase==='result'&&seat===state.turn)return {type:'next',phase:state.phase,round:state.round};
+      return null;
     },
     move(state,id,input,{automated=false}={}){
       const seat=state.players.indexOf(id);

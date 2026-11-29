@@ -1,8 +1,8 @@
 import {catalog} from './catalog.js';
 import {gameCover} from './game-cover.js';
-export const menuGames=catalog.filter(g=>g.id!=='replica-en');
+export const menuGames=catalog.filter(g=>!['replica-en','orbit'].includes(g.id));
 export const menuName=(game,t)=>game.id.startsWith('replica-')?t('replicaCoverTitle'):t(game.id)[0];
-export const libraryGroups={deduction:['orbit'],strategy:['chess','connect','tic','reversi','gomoku','checkers'], cards:['color','tarneeb','eights','hearts','spades'], party:['undercover','sketch'], board:['ludo','domino'], words:['replica-ar','replica-en']};
+export const libraryGroups={deduction:[],strategy:['chess','connect','tic','reversi','gomoku','checkers'], cards:['color','tarneeb','eights','hearts','spades'], party:['undercover','sketch','codenames'], board:['ludo','domino'], words:['replica-ar','replica-en']};
 export function gameCard(game,{t,num,icon,enabled}) {
   const [, category, description] = t(game.id);
   return `<button class="game-card" type="button" data-action="rules" data-game="${game.id}">

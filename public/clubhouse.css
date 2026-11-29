@@ -74,9 +74,10 @@ body{background:radial-gradient(ellipse at 76% -15%,#2b2b53 0,transparent 48rem)
 [dir=rtl] #main .room-grid .voice-panel{background:radial-gradient(ellipse at 80% 0,#503a6478,transparent 75%),#20233a}
 .match-panel{border-color:#a3a0da53;background:radial-gradient(ellipse at 20% 2%,#52395c78,transparent 46%),#191b2c}
 @media(min-width:1250px){
-  #main:has(.match-panel){display:grid;grid-template-columns:minmax(0,1fr) minmax(272px,.43fr);column-gap:14px;row-gap:12px;align-items:start;align-content:start}
+  /* Keep the active game board wide; room tools (voice, players and chat) sit below it. */
+  #main:has(.match-panel){display:grid;grid-template-columns:minmax(0,1fr);column-gap:14px;row-gap:12px;align-items:start;align-content:start}
   #main:has(.match-panel)>.page-head{grid-column:1/-1;margin:0}
-  #main:has(.match-panel)>.room-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  #main:has(.match-panel)>.room-grid{grid-column:1/-1;grid-template-columns:minmax(0,1fr);gap:10px}
   #main:has(.match-panel) .voice-panel{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:760px){

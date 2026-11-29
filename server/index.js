@@ -81,7 +81,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
   let closing = false;
   const online = id => Boolean(presence.get(id)?.size);
   const memberRoom=id=>findRoom(rooms,id);
-  const playerView = id => ({ id, name: players[id].name, points: players[id].points, bot: Boolean(players[id].bot) });
+  const playerView = id => ({ id, name: players[id].name, points: players[id].points, coins: players[id].coins ?? players[id].points ?? 0, bot: Boolean(players[id].bot) });
   const visiblePlayer=(id,viewer)=>{
     const player=playerView(id);
     if(players[id].discordId){
@@ -150,7 +150,11 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       const won=winners.includes(player.id);
       player.recentGames=latestGames([{game:room.game,at:Date.now(),won,
         outcome:room.match.abandoned?'abandoned':won?'win':winners.length?'loss':'draw'},...(player.recentGames??[])]);
-      if(winners.includes(player.id)) {stats.wins++;player.points+=3;}
+      if(winners.includes(player.id)) {
+        stats.wins++;
+        player.points = (player.points ?? 0) + 3;
+        player.coins = (player.coins ?? Math.max(0, player.points - 3)) + 3;
+      }
     }
   }
 
@@ -259,10 +263,11 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     if (!game) invalid('unavailable');
     if (room.match && !room.match.finished) invalid('running');
     const { min } = catalog.find(entry => entry.id === room.game);
-    if (game.humanOnly && room.members.some(member=>players[member.id].bot)) invalid('notReady');
+    if (game.humanOnly && !room.botFill && room.members.some(member=>players[member.id].bot)) invalid('notReady');
     if (room.members.length < min || !room.members.every(member =>
       players[member.id].bot || ((!requireReady || member.ready) && (online(member.id) || (!requireReady && room.botFill))))) invalid('notReady');
     room.match = game.start(room.members.map(member => member.id));
+    if(room.game==='replica-ar'||room.game==='replica-en') room.match.strictValidation=room.botFill===true;
     Object.assign(room.match,{ matchId:randomUUID(), revision:0, startedAt:Date.now(), automationAt:Date.now() });
     room.members.forEach(member => { member.ready = false; });
     resetDeadline(room);
@@ -274,7 +279,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       const entry = catalog.find(item => item.id === game && games.has(game));
       if (!entry) invalid('badRoom');
       if (room.members.filter(member => !players[member.id].bot).length > entry.max) invalid('tooManyPlayers');
-      while (room.members.length > entry.max || entry.humanOnly && room.members.some(member=>players[member.id].bot)) {
+      while (room.members.length > entry.max || entry.humanOnly && !room.botFill && room.members.some(member=>players[member.id].bot)) {
         const index = room.members.findLastIndex(member => players[member.id].bot);
         const [bot] = room.members.splice(index,1);
         delete players[bot.id];
@@ -531,9 +536,10 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       return startMatch(room,false);
     });
     on('room:game',({game})=>changeRoomGame(hostRoom(),game));
-    on('room:bot', () => {
+    on('room:bot', (data={}) => {
       const room = hostRoom();
-      if (games.get(room.game)?.humanOnly) invalid('unavailable');
+      if (games.get(room.game)?.humanOnly && !room.botFill && data.trial!==true) invalid('unavailable');
+      if(data.trial===true) room.botFill=true;
       if (room.match && !room.match.finished) invalid('running');
       if (room.members.length >= room.capacity) invalid('full');
       const id = randomUUID();

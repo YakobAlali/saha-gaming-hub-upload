@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/arena.css">
   <link rel="stylesheet" href="/ludo.css">
   <link rel="stylesheet" href="/party.css">
+  <link rel="stylesheet" href="/codenames-theme.css">
   <link rel="stylesheet" href="/clubhouse.css">
   <link rel="stylesheet" href="/replica.css">
   <link rel="stylesheet" href="/profile.css">
@@ -17,11 +18,12 @@
   <link rel="stylesheet" href="/cosmetics.css">
   <link rel="stylesheet" href="/game-cover.css">
   <link rel="stylesheet" href="/saha-theme.css">
+  <link rel="stylesheet" href="/profile-studio.css">
 </head>
 <body>
   <a class="skip" href="#main" data-t="skip"></a>
   <aside class="sidebar">
-    <a href="#home" class="brand"><img src="/mark.svg" alt=""><span><b data-t="brand"></b><small data-t="brandSub"></small></span></a>
+    <div class="sidebar-head"><a href="#home" class="brand"><img src="/mark.svg" alt=""><span><b data-t="brand"></b><small data-t="brandSub"></small></span></a><button type="button" class="button secondary sidebar-toggle" data-action="sidebar-toggle" aria-label="طي القائمة" title="طي القائمة"><span class="sidebar-toggle-glyph" aria-hidden="true"></span></button></div>
     <nav aria-label="Navigation" id="nav"></nav>
     <div class="sidebar-foot"><span class="connection-dot"></span><span id="side-status"></span></div>
   </aside>
@@ -45,6 +47,14 @@
   <dialog id="badge-dialog" aria-labelledby="badge-title"><div class="dialog-title"><h2 id="badge-title"></h2><button class="button secondary" type="button" data-badge-close></button></div><div class="dialog-content"></div></dialog>
   <dialog id="voice-stage" aria-labelledby="voice-stage-title"><h2 id="voice-stage-title" class="voice-sr-only" data-t="voiceChat"></h2><div class="voice-stage-body"></div></dialog>
   <div id="notice" class="notice" role="status" hidden></div>
+  <template id="shop-decoration-card">
+    <article class="shop-decoration-card">
+      <button class="sd-favorite" type="button" aria-label="المفضلة">♡</button>
+      <div class="sd-preview"><img class="sd-avatar" alt=""><img class="sd-overlay" alt=""></div>
+      <div class="sd-details"><strong data-name></strong></div>
+      <div class="sd-actions"><button type="button" data-redeem></button><button type="button" aria-label="إهداء"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13"/><path d="M12 8H8a3 3 0 1 1 3-3l1 3Zm0 0h4a3 3 0 1 0-3-3l-1 3Z"/></svg></button></div>
+    </article>
+  </template>
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/app.js"></script>
 </body>

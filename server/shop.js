@@ -21,7 +21,7 @@ export function readShop(value){
 export function setupShop({app,store,identify,guard,areFriends,catalog,onEquip}){
   const {players}=store.state;
   const byId=new Map(catalog.map(item=>[item.id,item]));
-  const wallet=p=>Math.max(0,(p.points??0)+(p.shopPuzzle?.credit??0)+(p.shopGrantedPoints??0)-(p.shopSpent??0));
+  const wallet=p=>Math.max(0,(p.coins??p.points??0)+(p.shopPuzzle?.credit??0)+(p.shopGrantedPoints??0)-(p.shopSpent??0));
   const view=p=>({catalog,puzzle:puzzleStatus(p),balance:p?wallet(p):null,owned:p?.shopItems??[],wishlist:p?.shopWishlist??[],equipped:p?.shopEquipped??{}});
   app.get('/auth/discord/shop',(req,res)=>{
     res.set('Cache-Control','no-store');

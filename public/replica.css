@@ -39,3 +39,4 @@ button.word-letter:hover,button.word-letter:focus-visible{background:#79505b;bor
 
 .game-art.replica-ar,.game-art.replica-en{color:#ffd09f;background-color:#35203d;--shine:#744366}
 .game-art.replica-ar span,.game-art.replica-en span{font-weight:900;font-size:3.7rem;transform:rotate(-7deg);text-shadow:0 3px #833c62,0 8px 14px #21112b}
+.word-answer-time{margin-inline-start:.55rem;color:#ffc58f;font-weight:700;font-size:.8em}

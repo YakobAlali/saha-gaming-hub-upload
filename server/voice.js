@@ -91,7 +91,7 @@ export function createVoice({memberRoom,peerView,iceServers=[],siteMuted=()=>fal
 }
 
 export function readIceServers(value) {
-  if (!value) return [];
+  if (!value) return [{urls:'stun:stun.l.google.com:19302'}];
   const parsed=JSON.parse(value);
   if (!Array.isArray(parsed)) throw new Error('VOICE_ICE_SERVERS must be a JSON array');
   return parsed;

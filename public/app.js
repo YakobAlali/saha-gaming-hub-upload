@@ -51,6 +51,15 @@ let warningKey;
 let matchRenderKey;
 let siteTheme=siteThemes.includes(saved('theme'))?saved('theme'):'dark';
 let siteAccent=validAccent(saved('accent'))?saved('accent'):siteAccents[0];
+let roomPanelHover=saved('roomPanelHover')==='yes';
+const updateRoomPanelMode=()=>document.documentElement.toggleAttribute('data-room-panel-hover',roomPanelHover);
+let sidebarMode=['none','hover','button'].includes(saved('sidebarMode'))?saved('sidebarMode'):'none';
+let sidebarCollapsed=saved('sidebarCollapsed')==='yes';
+const updateSidebarMode=()=>{
+  document.documentElement.dataset.sidebarMode=sidebarMode;
+  document.documentElement.toggleAttribute('data-sidebar-collapsed',sidebarMode==='button'&&sidebarCollapsed);
+};
+updateSidebarMode();
 const systemTheme=window.matchMedia('(prefers-color-scheme: light)');
 const updateTheme=()=>applySiteTheme(document.documentElement,siteTheme,siteAccent,systemTheme.matches);
 systemTheme.addEventListener('change',updateTheme);
@@ -291,7 +300,7 @@ function displayDialog(type, data = {}) {
     label.innerHTML=t('gameLanguage')+'<select name="roundLanguage"><option value="ar">العربية</option><option value="en">English</option></select>';
     select.parentElement.after(label);
     label.lastChild.value=data.roundLanguage??(initial==='replica-en'?'en':initial==='replica-ar'&&type==='changeGame'?'ar':language);
-    const sync=()=>{label.hidden=select.value!=='replica-ar';};
+    const sync=()=>{label.hidden=!['replica-ar','codenames'].includes(select.value);};
     select.addEventListener('change',sync);sync();
   }
   if(type==='invite'&&discordSignedIn){
@@ -338,6 +347,18 @@ document.addEventListener('change',event=>{
   if(input.matches('[data-site-sounds]')&&input.checked===soundMuted){
     sound.toggle();
     }
+  if(input.matches('[data-room-panel-hover]')){
+    roomPanelHover=input.checked;
+    save('roomPanelHover',roomPanelHover?'yes':'no');
+    updateRoomPanelMode();
+  }
+  if(input.matches('[data-sidebar-mode]')){
+    sidebarMode=input.value;
+    if(sidebarMode!=='button')sidebarCollapsed=false;
+    save('sidebarMode',sidebarMode);
+    save('sidebarCollapsed',sidebarCollapsed?'yes':'no');
+    updateSidebarMode();
+  }
 });
 document.addEventListener('pointerdown',sound.enable,{ passive:true });
 document.addEventListener('keydown',sound.enable);
@@ -370,6 +391,13 @@ document.addEventListener('click', async event => {
   const node = event.target.closest('[data-action]');
   if (!node || node.disabled) return;
   const { action, game, code } = node.dataset;
+  if(action==='sidebar-toggle'){
+    sidebarCollapsed=!sidebarCollapsed;
+    save('sidebarCollapsed',sidebarCollapsed?'yes':'no');
+    updateSidebarMode();
+    return;
+  }
+  if (['create','join'].includes(action) && !discordSignedIn) { showNotice('discordLogin'); return; }
   if (['create','join','rules','invite','resign','changeGame'].includes(action)) displayDialog(action, { game, code });
   if(action==='shipStart'){const result=await call('ship:start',{});if(!result.ok)showNotice(result.error);}
   if (action === 'close') dialog.close();
@@ -405,7 +433,7 @@ document.addEventListener('click', async event => {
   const command = { ready:'room:ready', leave:'room:leave', start:'match:start', addBot:'room:bot', removeBot:'room:removeBot', rematch:'match:rematch', react:'room:reaction' }[action];
   if (command) {
     node.disabled = true;
-    const response = await call(command,{ emoji:node.dataset.emoji, playerId:node.dataset.playerId });
+    const response = await call(command,{ emoji:node.dataset.emoji, playerId:node.dataset.playerId, ...(action==='addBot'?{trial:true}: {}) });
     node.disabled = false;
     if (!response.ok) showNotice(response.error);
   }
@@ -469,6 +497,25 @@ document.addEventListener('submit',async event=>{
   try {
     await sendWord(form.dataset.word,form.dataset.word==='review' ? {flags:data.getAll('flag').map(Number)} : {values:Object.fromEntries(data)});
   } finally {button.disabled=false;}
+});
+document.addEventListener('submit',async event=>{const form=event.target.closest?.('[data-codenames-clue]');if(!form)return;event.preventDefault();const data=new FormData(form);await playMove({type:'clue',phase:room.match.match?.phase,word:data.get('word'),count:Number(data.get('count'))});});
+document.addEventListener('click',async event=>{
+  const confirm=event.target.closest?.('[data-party-code-confirm]');
+  if(confirm){await playMove({type:'reveal',index:Number(confirm.dataset.partyCodeConfirm)});return;}
+  const card=event.target.closest?.('[data-party-code]');
+  if(card){await playMove({type:'suggest',index:Number(card.dataset.partyCode)});return;}
+  if(event.target.closest?.('[data-party-code-pass]'))await playMove({type:'pass'});
+});
+document.addEventListener('click',event=>{
+  const next=event.target.closest?.('[data-word-next]');
+  if(!next)return;
+  const form=next.closest('form[data-stepper]');
+  const labels=[...form.querySelectorAll('[data-word-field]')];
+  const current=labels.findIndex(label=>!label.hidden);
+  const input=labels[current]?.querySelector('input');
+  if(input&&!input.value.trim()){input.focus();return;}
+  if(current<labels.length-1){labels[current].hidden=true;labels[current+1].hidden=false;labels[current+1].querySelector('input')?.focus();}
+  else{next.hidden=true;form.querySelector('button[type=submit]').hidden=false;form.querySelector('button[type=submit]').focus();}
 });
 
 document.addEventListener('submit',async event=>{
@@ -538,17 +585,43 @@ async function playSquare(square) {
 }
 
 let inboxItems=[];
+let friendNotificationItems=[];
+let friendNotificationKey='';
 function paintInbox(){
  const el=$('#room-inbox');
- el.innerHTML=inboxItems.filter(i=>i.expires>Date.now()).map(i=>'<article><strong>'+t('roomInvitation')+'</strong><p><bdi>'+safe(i.name)+'</bdi> · '+safe(i.room)+'</p><button class="button primary" data-reply="yes" data-key="'+safe(i.key)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-reply="no" data-key="'+safe(i.key)+'">'+t('friendDecline')+'</button></article>').join('');
+ const rooms=inboxItems.filter(i=>i.expires>Date.now());
+ el.innerHTML=friendNotificationItems.map(i=>'<article><strong>'+t('friendRequest')+'</strong><p><bdi>'+safe(i.name)+'</bdi></p><button class="button primary" data-friend-notification="accept" data-peer="'+safe(i.id)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-friend-notification="remove" data-peer="'+safe(i.id)+'">'+t('friendDecline')+'</button></article>').join('')+
+  rooms.map(i=>'<article><strong>'+t('roomInvitation')+'</strong><p><bdi>'+safe(i.name)+'</bdi> · '+safe(i.room)+'</p><button class="button primary" data-reply="yes" data-key="'+safe(i.key)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-reply="no" data-key="'+safe(i.key)+'">'+t('friendDecline')+'</button></article>').join('');
  el.hidden=!el.childElementCount;
  const count=$('#notification-count');
- if(count){count.textContent=num(inboxItems.filter(i=>i.expires>Date.now()).length);count.hidden=!inboxItems.some(i=>i.expires>Date.now());}
+ if(count){count.textContent=num(friendNotificationItems.length+rooms.length);count.hidden=!(friendNotificationItems.length+rooms.length);}
 }
 socket.on('room:inbox',items=>{inboxItems=items;paintInbox();});
 setInterval(()=>{if(inboxItems.some(i=>i.expires<=Date.now())){inboxItems=inboxItems.filter(i=>i.expires>Date.now());paintInbox();}},1000);
-$('#notifications-button')?.addEventListener('click',()=>{const el=$('#room-inbox');if(el)el.hidden=!el.hidden;});
+async function refreshFriendNotifications(){
+ if(!discordSignedIn)return;
+ try{
+  const response=await fetch('/auth/discord/profile',{cache:'no-store'});
+  if(!response.ok)return;
+  const profile=await response.json();
+  const next=(profile.friends||[]).filter(item=>item.relationship==='incoming');
+  const key=next.map(item=>item.id).sort().join(',');
+  if(key!==friendNotificationKey){friendNotificationKey=key;friendNotificationItems=next;paintInbox();}
+ }catch{}
+}
+setInterval(refreshFriendNotifications,15000);
+$('#notifications-button')?.addEventListener('click',()=>{const el=$('#room-inbox');if(el?.childElementCount)el.hidden=false;});
 document.addEventListener('click',async e=>{
+ const friendNotice=e.target.closest('[data-friend-notification]');
+ if(friendNotice&&!friendNotice.disabled){
+  friendNotice.disabled=true;
+  try{
+   const response=await fetch('/auth/discord/friends',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:friendNotice.dataset.peer,action:friendNotice.dataset.friendNotification})});
+   if(!response.ok)throw Error((await response.json()).error||'friendConflict');
+   await refreshFriendNotifications();
+  }catch(error){showNotice(error.message);friendNotice.disabled=false;}
+  return;
+ }
  const b=e.target.closest('[data-invite-to],[data-reply]');if(!b||b.disabled)return;
  b.disabled=true;
  const send=b.hasAttribute('data-invite-to'),accept=b.dataset.reply==='yes';
@@ -567,6 +640,7 @@ socket.on('hello', data => {
   if (room?.serverTime) clockOffset = room.serverTime - Date.now();
   if (room && !['account','friends','shop','settings','reports','admin'].includes(route())) go('room');
   render();
+  void refreshFriendNotifications();
   if (!inviteOpened && !room && inviteCode) {
     inviteOpened = true;
     displayDialog('join', { code: inviteCode, watch: inviteParams.get('role') === 'spectator' });
@@ -647,7 +721,7 @@ socket.on('disconnect', updateStatus);
 const adminUI=setupAdmin({route,t,safe,render,go,notify:showNotice});
 socket.on('account:blocked',reason=>{showNotice(reason==='networkBanned'?'networkBanned':'accountBanned');});
 const reportsUI=setupReports({route,render,t,safe,signedIn:()=>discordSignedIn,prepareImage:imageForUpload});
-const profileUI=setupProfileUI({t,safe,num,route,render,getSitePreferences:()=>({language,soundMuted,siteTheme,siteAccent}),signedIn:()=>discordSignedIn,canInvite:id=>Boolean(room?.role==='player'&&(!room.match||room.match.finished)&&!room.members.some(member=>member.id===id)),setName:name=>{if(player)player.name=name;}});
+const profileUI=setupProfileUI({t,safe,num,route,render,getSitePreferences:()=>({language,soundMuted,siteTheme,siteAccent,roomPanelHover,sidebarMode}),signedIn:()=>discordSignedIn,canInvite:id=>Boolean(room?.role==='player'&&(!room.match||room.match.finished)&&!room.members.some(member=>member.id===id)),setName:name=>{if(player)player.name=name;}});
 let presenceTimer;
 let idle=false;
 function updatePresence(){
@@ -671,6 +745,7 @@ setupBadgeDetails(t);
 createNavigation($('#nav'));
 updateTheme();
 applyLanguage();
+updateRoomPanelMode();
 render();
 fetch('/auth/discord/status',{cache:'no-store'}).then(r=>r.json()).then(status=>{
   discordEnabled=status.enabled;
