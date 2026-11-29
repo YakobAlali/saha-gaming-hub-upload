@@ -1,4 +1,5 @@
-import {Pool} from 'pg';
+import pg from 'pg';
+const {Pool} = pg;
 const url=process.env.DATABASE_URL;
 if(!url)throw new Error('DATABASE_URL is required');
 const pool=new Pool({connectionString:url,ssl:{rejectUnauthorized:false},max:1});
