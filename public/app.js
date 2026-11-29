@@ -830,9 +830,9 @@ let friendNotificationKey='';
 function paintInbox(){
  const el=$('#room-inbox');
  const rooms=inboxItems.filter(i=>i.expires>Date.now());
- el.innerHTML=friendNotificationItems.map(i=>'<article><strong>'+t('friendRequest')+'</strong><p><bdi>'+safe(i.name)+'</bdi></p><button class="button primary" data-friend-notification="accept" data-peer="'+safe(i.id)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-friend-notification="remove" data-peer="'+safe(i.id)+'">'+t('friendDecline')+'</button></article>').join('')+
+ const items=friendNotificationItems.map(i=>'<article><strong>'+t('friendRequest')+'</strong><p><bdi>'+safe(i.name)+'</bdi></p><button class="button primary" data-friend-notification="accept" data-peer="'+safe(i.id)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-friend-notification="remove" data-peer="'+safe(i.id)+'">'+t('friendDecline')+'</button></article>').join('')+
   rooms.map(i=>'<article><strong>'+t('roomInvitation')+'</strong><p><bdi>'+safe(i.name)+'</bdi> · '+safe(i.room)+'</p><button class="button primary" data-reply="yes" data-key="'+safe(i.key)+'">'+t('friendAccept')+'</button> <button class="button secondary" data-reply="no" data-key="'+safe(i.key)+'">'+t('friendDecline')+'</button></article>').join('');
- el.hidden=!el.childElementCount;
+ el.innerHTML='<div class="inbox-heading"><strong>'+t('notifications')+'</strong><button type="button" class="inbox-close" aria-label="'+t('close')+'">×</button></div>'+(items||'<p class="inbox-empty">'+t('noNotifications')+'</p>');
  const count=$('#notification-count');
  if(count){count.textContent=num(friendNotificationItems.length+rooms.length);count.hidden=!(friendNotificationItems.length+rooms.length);}
 }
@@ -850,7 +850,8 @@ async function refreshFriendNotifications(){
  }catch{}
 }
 setInterval(refreshFriendNotifications,15000);
-$('#notifications-button')?.addEventListener('click',()=>{const el=$('#room-inbox');if(el?.childElementCount)el.hidden=false;});
+$('#notifications-button')?.addEventListener('click',()=>{const el=$('#room-inbox');if(el)el.hidden=!el.hidden;});
+document.addEventListener('click',e=>{if(e.target.closest('.inbox-close'))$('#room-inbox')?.setAttribute('hidden','');});
 document.addEventListener('click',async e=>{
  const friendNotice=e.target.closest('[data-friend-notification]');
  if(friendNotice&&!friendNotice.disabled){
