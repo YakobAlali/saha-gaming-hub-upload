@@ -230,6 +230,7 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
         players[profile.id]=profile;
         if(linkedGuest) for(const [token,id] of Object.entries(tokens)) if(id===profile.id) delete tokens[token];
       }
+      profile.lastDiscordLoginAt=Date.now();
       profile.discordAppearance=appearance(identity);
       profile.discordProfile={
         id:identity.id,
