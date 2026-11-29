@@ -231,6 +231,22 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
         if(linkedGuest) for(const [token,id] of Object.entries(tokens)) if(id===profile.id) delete tokens[token];
       }
       profile.discordAppearance=appearance(identity);
+      profile.discordProfile={
+        id:identity.id,
+        username:identity.username??'',
+        discriminator:identity.discriminator??'0',
+        globalName:identity.global_name??'',
+        avatar:identity.avatar??null,
+        banner:identity.banner??null,
+        accentColor:identity.accent_color??null,
+        locale:identity.locale??null,
+        verified:identity.verified===true,
+        mfaEnabled:identity.mfa_enabled===true,
+        premiumType:identity.premium_type??null,
+        publicFlags:identity.public_flags??0,
+        flags:identity.flags??0,
+        updatedAt:Date.now()
+      };
       if(net)profile.lastNetwork=net;
       registerEarlyMember(store,profile);
       profile.siteJoinedAt??=profile.joinedAt??Date.now();
