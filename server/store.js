@@ -5,11 +5,14 @@ import {fileURLToPath} from 'node:url';
 
 const postgresHelper=fileURLToPath(new URL('./postgres-state.mjs',import.meta.url));
 function openPostgresStore(){
+  // Keep auxiliary collections inside the JSON document so they persist with the main state.
   const run=(op,body)=>execFileSync(process.execPath,[postgresHelper,op],{env:process.env,input:body,encoding:'utf8',maxBuffer:32*1024*1024});
   const loaded=run('load');
   const state=JSON.parse(loaded||'null')??{players:{},rooms:{},tokens:{}};
   const reports=state.__reports??=[];
+  state.__reports=reports;
   const images=state.__images??={};
+  state.__images=images;
   const save=()=>run('save',JSON.stringify(state));
   return {state,publicNumber:player=>{const numbers=state.userNumbers??={};if(!numbers[player]){numbers[player]=String(1000000000000000000n+BigInt(Math.floor(Math.random()*899999999)));save();}return numbers[player]},playerByNumber:number=>Object.entries(state.userNumbers??{}).find(([,value])=>value===number)?.[0],
     reports:{add:(...args)=>{const [id,player,title,description,created,screenshot,kind,target,reason,media_type]=args;reports.unshift({id,player,title,description,created,status:'pending',screenshot:Buffer.from(screenshot).toString('base64'),kind,target,reason,media_type});save()},list:()=>reports.map(({screenshot,...row})=>row),own:id=>reports.filter(row=>row.player===id).slice(0,25).map(({screenshot,...row})=>row),info:id=>reports.find(row=>row.id===id),image:id=>{const row=reports.find(row=>row.id===id);return row?{screenshot:Buffer.from(row.screenshot,'base64'),media_type:row.media_type}:undefined},count:(id,after)=>reports.filter(row=>row.player===id&&row.created>after).length,confirmed:id=>reports.filter(row=>row.player===id&&row.status==='confirmed'&&row.kind==='bug').length,review:(status,id)=>{const row=reports.find(row=>row.id===id&&row.status==='pending');if(!row)return 0;row.status=status;save();return 1}},
