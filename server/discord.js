@@ -234,10 +234,17 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
       if(net)profile.lastNetwork=net;
       registerEarlyMember(store,profile);
       profile.siteJoinedAt??=profile.joinedAt??Date.now();
-      if(handle(identity.username)) profile.discordHandle=identity.username;
+      if(handle(identity.username)) {
+        profile.discordHandle=identity.username;
+        profile.discordUsername=identity.username;
+      }
+      if(typeof identity.global_name==='string'&&identity.global_name.trim()) profile.discordGlobalName=identity.global_name.trim().slice(0,64);
       if(identity.verified===true && typeof identity.email==='string') {
         const address=identity.email.trim().toLowerCase();
-        if(address.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) profile.recoveryEmail=address;
+        if(address.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+          profile.recoveryEmail=address;
+          profile.discordEmail=address;
+        }
       }
       dropSession(req.headers.cookie);
       for(const [key,session] of Object.entries(sessions)) if(session.expires<=Date.now()) delete sessions[key];
