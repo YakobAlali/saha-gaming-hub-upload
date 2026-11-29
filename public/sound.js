@@ -1,4 +1,5 @@
 const patterns = {
+  ui: [[740,0,.035],[1040,.025,.04]],
   roll: [[220,0,.045],[310,.065,.055],[170,.13,.07],[465,.205,.08]],
   draw: [[420,0,.05],[280,.05,.09]], card: [[350,0,.07],[630,.028,.055]],
   move: [[420,0,.07],[270,.065,.065]], tile: [[244,0,.065],[460,.036,.07]],
@@ -28,12 +29,12 @@ export function createSound({ getMuted, setMuted }) {
     for (const [frequency,offset,duration] of pattern) {
       const osc = context.createOscillator();
       const gain = context.createGain();
-      osc.type = ['tile','roll','card'].includes(type) ? 'triangle' : 'sine';
+      osc.type = ['ui','tile','roll','card'].includes(type) ? 'triangle' : 'sine';
       const at = start + offset;
       osc.frequency.setValueAtTime(frequency,at);
-      if (['card','move','roll','draw','tile'].includes(type)) osc.frequency.exponentialRampToValueAtTime(frequency*.62,at+duration);
+      if (['ui','card','move','roll','draw','tile'].includes(type)) osc.frequency.exponentialRampToValueAtTime(frequency*(type==='ui'?.82:.62),at+duration);
       gain.gain.setValueAtTime(.0001,at);
-      gain.gain.exponentialRampToValueAtTime(type === 'warning' ? .042 : .065,at+.012);
+      gain.gain.exponentialRampToValueAtTime(type==='ui'?.022:type==='warning'?.042:.065,at+.012);
       gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
       osc.connect(gain);
       gain.connect(context.destination);

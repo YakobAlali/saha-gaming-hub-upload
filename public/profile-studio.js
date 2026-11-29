@@ -79,7 +79,12 @@ export function openProfileStudio({profile,safe,t,save,upload,advanced}) {
       return '<div class="studio-media-pair">'+picker('image/jpeg,image/png,image/webp','image-plus',l('Upload image','رفع صورة'))+picker('image/gif','film',l('Choose GIF','اختيار GIF'))+'</div>';
     }
     if(view==='decoration')return group(l('Your Decorations','زيناتك'),'<div class="studio-choices">'+option('',icon('ban')+labels.none,draft,'choice',labels.none)+'<a href="#shop">'+icon('store')+t('shop')+'</a>'+inventory(view).map(item=>option(item.id,'<span class="studio-decoration-art">'+cosmeticLayer(view,item.style)+'</span>',draft,'choice',item.name[ar?'ar':'en']||item.name.en)).join('')+'</div>');
-    return group(view==='frame'?l('Your Frames','إطاراتك'):l('Your Effects','تأثيراتك'),'<div class="studio-choices">'+(view==='frame'?frames:['none','shine','float','starlight','aurora']).map(key=>option(key,(key==='none'?icon('ban'):'<span class="studio-mini card-'+(view==='frame'?'edge-':'fx-')+key+'"><i></i><b></b><em></em></span>')+title(key),draft,'choice',title(key))).join('')+'</div>');
+    const effects=['none','shine','float'];
+    const choices=(view==='frame'?frames:effects).map(key=>option(key,(key==='none'?icon('ban'):'<span class="studio-mini card-'+(view==='frame'?'edge-':'fx-')+key+'"><i></i><b></b><em></em></span>')+title(key),draft,'choice',title(key))).join('');
+    const premium=view==='effect'?['starlight','aurora'].map(key=>profile.sahaPlus?.active?
+      option(key,'<span class="studio-mini card-fx-'+key+'"><i></i><b></b><em></em></span>'+title(key)+'<small>SAHA PLUS</small>',draft,'choice',title(key)):
+      '<a class="studio-option studio-plus-locked" href="#plus" aria-label="'+title(key)+' · SAHA PLUS"><span class="studio-mini card-fx-'+key+'"><i></i><b></b><em></em></span>'+title(key)+'<small>🔒 SAHA PLUS</small></a>').join(''):'';
+    return group(view==='frame'?l('Your Frames','إطاراتك'):l('Your Effects','تأثيراتك'),'<div class="studio-choices">'+choices+premium+'</div>');
   }
   function preview(){
     if(view==='decoration')return '<div class="studio-decoration-preview"><div>'+portrait()+'</div><aside>'+[68,55,43,32].map(size=>'<span style="font-size:'+size+'px">'+portrait()+'</span>').join('')+'</aside></div><h3>'+ (selected(view)?itemTitle(selected(view)):labels.none)+'</h3>';

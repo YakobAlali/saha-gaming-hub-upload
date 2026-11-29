@@ -1,6 +1,6 @@
 const coverOrder=[
   'chess','color','ludo','tarneeb','connect','domino','tic','reversi',
-  'gomoku','checkers','replica-ar','undercover','sketch','codenames','eights','hearts','spades'
+  'gomoku','checkers','replica-ar','undercover','codenames','eights','hearts','spades'
 ];
 
 export function gameCover(id){

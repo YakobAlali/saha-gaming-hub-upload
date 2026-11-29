@@ -94,7 +94,7 @@ export function setupReports({route,render,t,safe,signedIn,prepareImage}){
       '<label>'+t('reportEvidence')+'<input type="file" name="screenshot" accept="image/jpeg,image/png,image/webp" required></label>'+
       '<p>'+t('reportPrivate')+'</p>'+status+submit('reportSubmit')+'</form>';
     const plus=data.owner?'<form data-report="plus" class="panel profile-block report-form"><h2>'+t('plusManage')+'</h2>'+
-      '<label>'+t('plusPlayer')+'<input name="id" required dir="ltr"></label><label>'+t('plusTier')+'<select name="tier">'+
+      '<label>'+t('plusPlayer')+'<input name="id" required dir="ltr" placeholder="'+t('plusPlayerHint')+'"></label><label>'+t('plusTier')+'<select name="tier">'+
       ['bronze','silver','gold','none'].map(tier=>'<option value="'+tier+'">'+t(tier==='none'?'plusRemove':'sahaBadge_'+tier)+'</option>').join('')+
       '</select></label><label>'+t('plusDays')+'<input type="number" name="days" min="1" max="365" value="30"></label>'+
       status+submit('accountSave')+'</form>':'';

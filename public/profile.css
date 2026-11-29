@@ -10,6 +10,9 @@
 [dir=rtl] .profile-banner{background:radial-gradient(circle at 21% 8%,color-mix(in srgb,var(--profile-accent) 36%,transparent),transparent 47%),
   repeating-linear-gradient(39deg,#fff0 0 23px,#ffffff0b 24px 25px),linear-gradient(145deg,#253448,#111925)}
 .profile-banner-content{display:flex;align-items:center;gap:clamp(10px,2vw,22px);min-width:0}
+.profile-banner.plus-member{border-color:#55d6b8;background-color:#112820;box-shadow:inset 0 1px #fff3,0 15px 36px #0006,0 0 0 1px #55d8b92b}
+.profile-banner.plus-member .profile-emblem{box-shadow:inset 0 0 0 4px #e4ecff31,0 0 0 3px #58d8b779,0 0 22px #58d8b748,0 7px 0 #101523,0 10px 16px #000a}
+.profile-plus-label{display:inline-flex;align-items:center;gap:5px;margin-inline-start:8px;padding:4px 8px;border:1px solid #73e3c15e;border-radius:999px;background:#123d32;color:#aaf5db;font-size:.65rem;font-weight:900;vertical-align:middle;letter-spacing:.08em}
 .profile-banner h2{font-size:clamp(1.7rem,5.2vw,3.8rem);line-height:1.04;margin:0;color:#fff;overflow-wrap:anywhere}
 .profile-handle{display:inline-block;margin-block:6px 0;color:#e2ebfa;font-size:.89rem;overflow-wrap:anywhere}
 .profile-emblem{display:grid;place-items:center;width:clamp(61px,12vw,112px);aspect-ratio:1;flex:none;border-radius:26%;
@@ -43,7 +46,13 @@
 .profile-badges i{font-style:normal;margin-inline-end:5px;color:#ffd48c}
 .profile-sections{display:grid;gap:10px;margin-top:13px}
 .profile-block{display:grid;gap:11px;padding:clamp(13px,2.3vw,22px);min-width:0}
-.profile-block summary{cursor:pointer;font-size:1.13rem;font-weight:800}
+.profile-block>summary{display:flex;align-items:center;gap:10px;min-height:54px;padding:13px 16px;border:1px solid #8bdfff20;border-radius:12px;background:linear-gradient(110deg,#111e2b,#101722 62%,#15162a);cursor:pointer;font-size:1.03rem;font-weight:800;list-style:none;transition:border-color .18s,background .18s,color .18s}
+.profile-block>summary::-webkit-details-marker{display:none}
+.profile-block>summary::after{content:'+';display:grid;place-items:center;width:27px;height:27px;margin-inline-start:auto;border:1px solid #63ddff35;border-radius:8px;background:#102532;color:#82eaff;font-size:1.1rem;line-height:1;transition:transform .18s,background .18s}
+.profile-block[open]>summary{border-color:#5bddff63;background:linear-gradient(110deg,#102330,#111927 62%,#191831);color:#dffaff}
+.profile-block[open]>summary::after{content:'−';background:#12384a}
+.profile-block>summary:hover{border-color:#62dcff70;color:#dffaff}
+.profile-block:not([open])>summary{margin:0}
 .profile-block:not([open]) summary{margin:0}
 .profile-block h2,.profile-block h3,.profile-block p{margin:0}
 .profile-block form,.profile-editor label{display:grid;gap:7px}

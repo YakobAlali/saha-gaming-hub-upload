@@ -18,11 +18,17 @@ export function readShop(value){
   return [...cosmetics.filter(item=>!ids.has(item.id)),...entries];
 }
 
-export function setupShop({app,store,identify,guard,areFriends,catalog,onEquip}){
+export function setupShop({app,store,identify,guard,areFriends,catalog,onEquip,ownerId}){
   const {players}=store.state;
   const byId=new Map(catalog.map(item=>[item.id,item]));
-  const wallet=p=>Math.max(0,(p.coins??p.points??0)+(p.shopPuzzle?.credit??0)+(p.shopGrantedPoints??0)-(p.shopSpent??0));
-  const view=p=>({catalog,puzzle:puzzleStatus(p),balance:p?wallet(p):null,owned:p?.shopItems??[],wishlist:p?.shopWishlist??[],equipped:p?.shopEquipped??{}});
+  const activePlus=p=>Boolean(p?.sahaPlus?.until>Date.now());
+  const wallet=p=>Math.max(0,(p.coins??p.points??0)+(p.shopPuzzle?.credit??0)+(p.shopGrantedPoints??0)+(p.shopBonusCash??0)-(p.shopSpent??0));
+  const price=(item,p)=>activePlus(p)?Math.max(1,Math.floor(item.price*.8)):item.price;
+  const view=p=>({catalog:catalog.map(item=>({...item,price:price(item,p)})),puzzle:puzzleStatus(p),balance:p?wallet(p):null,
+    owned:p?.shopItems??[],wishlist:p?.shopWishlist??[],equipped:p?.shopEquipped??{},
+    isOwner:Boolean(p&&ownerId&&p.discordId===ownerId),membership:p?{active:activePlus(p),until:p.sahaPlus?.until??null,tier:p.sahaPlus?.tier??null,
+      weeklyReady:activePlus(p)&&(!p.sahaPlus.weeklyClaimAt||p.sahaPlus.weeklyClaimAt<=Date.now()-7*86400000),
+      weeklyClaimAt:p.sahaPlus?.weeklyClaimAt??null,price:240,discount:20,weeklyBonus:12,winBonus:2}:null});
   app.get('/auth/discord/shop',(req,res)=>{
     res.set('Cache-Control','no-store');
     return res.json(view(players[identify(req.headers.cookie)?.id]));
@@ -32,6 +38,24 @@ export function setupShop({app,store,identify,guard,areFriends,catalog,onEquip})
     const id=identify(req.headers.cookie)?.id;
     const player=players[id];
     if(!player)return res.status(401).json({error:'discordLogin'});
+    if(req.body?.action==='buyPlus'){
+      const cost=240;
+      if(wallet(player)<cost)return res.status(409).json({error:'plusFunds'});
+      const until=Math.max(Date.now(),player.sahaPlus?.until??0)+30*86400000;
+      player.shopSpent=(player.shopSpent??0)+cost;
+      player.sahaPlus={...(player.sahaPlus??{}),tier:'bronze',until};
+      store.save();
+      return res.json(view(player));
+    }
+    if(req.body?.action==='claimPlusBonus'){
+      if(!activePlus(player))return res.status(403).json({error:'plusInactive'});
+      const last=player.sahaPlus.weeklyClaimAt??0;
+      if(last>Date.now()-7*86400000)return res.status(409).json({error:'plusBonusWait'});
+      player.shopBonusCash=(player.shopBonusCash??0)+12;
+      player.sahaPlus.weeklyClaimAt=Date.now();
+      store.save();
+      return res.json(view(player));
+    }
     if(req.body?.action==='solvePuzzle'){
       const previous=structuredClone(player.shopPuzzle);
       const result=solveShopPuzzle(player,req.body?.answer);
@@ -63,9 +87,10 @@ export function setupShop({app,store,identify,guard,areFriends,catalog,onEquip})
       const recipient=action==='buy'?player:players[req.body.to];
       if(!recipient?.discordId||(action==='gift'&&(recipient.id===id||!areFriends(id,recipient.id))))return res.status(403).json({error:'forbidden'});
       if(recipient.shopItems?.includes(item.id))return res.status(409).json({error:'shopOwned'});
-      if(wallet(player)<item.price)return res.status(409).json({error:'shopFunds'});
+      const cost=price(item,player);
+      if(wallet(player)<cost)return res.status(409).json({error:'shopFunds'});
       if(action==='gift')player.giftsGiven=(player.giftsGiven??0)+1;
-      player.shopSpent=(player.shopSpent??0)+item.price;
+      player.shopSpent=(player.shopSpent??0)+cost;
       (recipient.shopItems??=[]).push(item.id);
       recipient.shopWishlist=recipient.shopWishlist?.filter(entry=>entry!==item.id)??[];
     }else return res.status(400).json({error:'shopUnavailable'});

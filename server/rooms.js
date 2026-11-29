@@ -16,7 +16,7 @@ export function roomMembership({rooms,players,clean,invalid,id,identity,ensureFr
     if(!identity || !players[id].customDisplayName) players[id].name = nickname;
     const turnSeconds = timers.includes(data.turnSeconds) ? data.turnSeconds : 0;
     const roundLanguage=(game.id==='codenames'||game.id.startsWith('replica-'))&&['ar','en'].includes(data.roundLanguage)?data.roundLanguage:null;
-    const room = { code, name, turnSeconds, roundLanguage, voiceEnabled:data.voiceEnabled!==false, botFill: data.botFill === true, game: game.id, listed: data.listed === true, capacity: game.max, host: id, allowSpectators: data.allowSpectators !== false, spectators: [], members: [{ id, ready: false }], chat: [], match: null };
+    const room = { code, name, createdAt:Date.now(), turnSeconds, roundLanguage, voiceEnabled:data.voiceEnabled!==false, botFill: data.botFill === true, game: game.id, listed: data.listed === true, capacity: game.max, host: id, allowSpectators: data.allowSpectators !== false, spectators: [], members: [{ id, ready: false }], chat: [], match: null };
     rooms[code] = room;
     return room;
   }

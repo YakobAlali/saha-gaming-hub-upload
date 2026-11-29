@@ -179,23 +179,25 @@ export function renderProfile({owner,person,selected,social,preview,canInvite,lo
     ((data.cosmeticItems??[]).length?cosmeticSelect('decoration','profileChooseDecoration')+cosmeticSelect('effect','profileChooseEffect'):'')+
     '</div>'+((data.cosmeticItems??[]).length?'':'<p>'+t('profileNoCosmetics')+'</p>')+'<a class="text-link" href="#shop">'+t('shop')+'</a></section>'+ 
     '<div class="editor-save">'+submit('accountSave')+'</div></form></details>';
-  const friends=selected?'':'<section class="panel profile-block"><form data-account="find" class="profile-search">'+
-    field('liveSearch','username','','type="search" maxlength="64" autocomplete="off" dir="auto"')+'</form><div class="search-results" aria-live="polite"></div>'+
-    ['friends','requests'].map(group=>{
-      const items=data.friends.filter(item=>(item.relationship==='friends')===(group==='friends'));
-      return '<h3>'+t(group)+'</h3>'+(items.length?'<ul class="profile-friends">'+items.map(item=>'<li><div><a href="#profile/'+safe(item.id)+'"><bdi>'+
-      safe(item.name)+'</bdi></a>'+(item.username?'<small><bdi dir="ltr">@'+safe(item.username)+'</bdi></small>':'')+'</div><div class="actions">'+
-      (item.relationship==='incoming'?action('friendAccept','accept',item.id)+action('friendDecline','remove',item.id):
-      item.relationship==='outgoing'?action('friendCancel','remove',item.id):action('friendRemove','remove',item.id))+'</div></li>').join('')+'</ul>':
-      '<p>'+t(group==='friends'?'profileNoFriends':'profileNoRequests')+'</p>');}).join('')+'</section>';
-  const email=selected?'':'<details class="panel profile-block"><summary>'+t('recoveryEmail')+'</summary><p>'+t('recoveryPrivacy')+'</p>'+
-    (data.email?'<p dir="ltr" class="account-email">'+safe(data.email)+'</p><form data-account="remove">'+submit('recoveryRemove','secondary')+'</form>':'')+'</details>';
+  const friends=selected?'':(()=>{
+    const allFriends=(data.friends||[]).filter(item=>item.relationship==='friends');
+    const requests=(data.friends||[]).filter(item=>item.relationship!=='friends');
+    const avatar=item=>avatarImage(item.images?.avatar||item.avatar,safe)||safe((item.name||'?')[0]);
+    const state=item=>item.presence==='online'||item.presence==='inGame'?'online':item.presence==='idle'?'idle':'offline';
+    const activity=item=>item.currentGame?safe(gameName(item.currentGame)):(state(item)==='online'?t('online'):t('offline'));
+    const row=item=>'<li class="friend-row friend-state-'+state(item)+'"><a class="friend-avatar" href="#profile/'+safe(item.id)+'">'+avatar(item)+'<i aria-hidden="true"></i></a><div class="friend-copy"><a class="friend-name" href="#profile/'+safe(item.id)+'"><bdi>'+safe(item.name)+'</bdi></a>'+(item.username?'<small dir="ltr">@'+safe(item.username)+'</small>':'')+'<span class="friend-activity"><i aria-hidden="true"></i>'+activity(item)+'</span></div><div class="friend-row-actions"><a class="friend-message" href="#profile/'+safe(item.id)+'" aria-label="'+safe(t('profile'))+'">▰</a><button class="friend-more" type="button" aria-label="'+safe(t('settings'))+'">⋮</button></div></li>';
+    const active=allFriends.filter(item=>state(item)!=='offline');
+    const activeCard=item=>'<article class="active-friend-card"><a class="friend-avatar" href="#profile/'+safe(item.id)+'">'+avatar(item)+'<i aria-hidden="true"></i></a><div><a class="friend-name" href="#profile/'+safe(item.id)+'"><bdi>'+safe(item.name)+'</bdi></a><p>'+activity(item)+'</p></div><span class="active-game-icon">'+(item.currentGame?'◆':'●')+'</span></article>';
+    const tabs='<nav class="friends-tabs" aria-label="'+safe(t('friends'))+'"><a class="friends-tab active" href="#friends">'+safe(t('friends'))+'</a><a class="friends-tab" href="#friends">'+safe(t('online'))+'</a><a class="friends-tab" href="#friends">'+safe(t('roomsState_all'))+'</a><a class="friends-tab" href="#friends">'+safe(t('requests'))+'</a><button class="button primary friends-add" type="button" data-friends-add>+'+safe(t('friendAdd'))+'</button></nav>';
+    return '<section class="friends-layout"><div class="friends-main"><div class="friends-heading">'+tabs+'<form data-account="find" class="friends-search profile-search">'+field('liveSearch','username','','type="search" maxlength="64" autocomplete="off" dir="auto"')+'</form><div class="search-results" aria-live="polite"></div></div><div class="friends-list-heading"><h2>Online</h2><span>— '+num(active.length)+'</span></div>'+(allFriends.length?'<ul class="friends-list">'+allFriends.map(row).join('')+'</ul>':'<p class="friends-empty">'+safe(t('profileNoFriends'))+'</p>')+(requests.length?'<details class="friends-requests"><summary>'+safe(t('requests'))+' · '+num(requests.length)+'</summary><ul class="friends-list">'+requests.map(row).join('')+'</ul></details>':'')+'</div><aside class="friends-active"><h2>Active Now</h2>'+(active.length?active.map(activeCard).join(''):'<p class="friends-empty">'+safe(t('offline'))+'</p>')+'</aside></section>';
+  })();
   if(social)return heading+notice+friends;
-  const identityCard='<article class="profile-banner card-fx-'+(data.cardEffect||'none')+' decoration-'+decoration+' effect-'+effect+' theme-'+theme+' name-style-'+nameStyle+' profile-frame-'+frame+(themeCSS?' profile-custom-colors':'')+'" style="--profile-accent:'+accent+';--banner-color:'+tint+';'+themeCSS+'">'+
+  const isPlus=Boolean(data.sahaPlus?.active||data.badges?.some(badge=>['sahaBadge_bronze','sahaBadge_silver','sahaBadge_gold'].includes(badge)));
+  const identityCard='<article class="profile-banner card-fx-'+(data.cardEffect||'none')+' decoration-'+decoration+' effect-'+effect+' theme-'+theme+' name-style-'+nameStyle+' profile-frame-'+frame+(isPlus?' plus-member':'')+(themeCSS?' profile-custom-colors':'')+'" style="--profile-accent:'+accent+';--banner-color:'+tint+';'+themeCSS+'">'+
     '<div class="profile-cover cover-'+cover+'">'+coverImage+'</div>'+cosmeticLayer('effect',data.effect)+'<div class="profile-orbit" aria-hidden="true"></div><div class="profile-banner-content"><div class="profile-portrait"><span class="profile-emblem" aria-hidden="true">'+
-    (avatarImage(customAvatar||data.avatar,safe)||safe([...memberName][0]??'◆'))+'</span>'+cosmeticLayer('decoration',data.decoration)+'<i class="presence-dot presence-'+presence+'" aria-hidden="true"></i></div><div><h2>'+styledName(memberName,data.displayStyle,safe)+'</h2>'+username+
+    (avatarImage(customAvatar||data.avatar,safe)||safe([...memberName][0]??'◆'))+'</span>'+cosmeticLayer('decoration',data.decoration)+'<i class="presence-dot presence-'+presence+'" aria-hidden="true"></i></div><div><h2>'+styledName(memberName,data.displayStyle,safe)+(isPlus?'<span class="profile-plus-label">✦ PLUS</span>':'')+'</h2>'+username+
     '<p class="profile-activity">'+t('presence_'+presence)+(data.currentGame?' · '+safe(t(data.currentGame)[0]):'')+'</p></div></div>'+
-    badgeStrip(data.achievements,{t,safe,num})+
+    badgeStrip(data.achievements,{t,safe,num,editable:!selected})+
     (data.siteJoinedAt?'<section class="member-since"><h3>'+t('siteSince')+'</h3><time datetime="'+new Date(data.siteJoinedAt).toISOString()+'">'+safe(date(data.siteJoinedAt))+'</time></section>':'')+
     '<p class="profile-custom-status" dir="auto"'+(!data.status?' hidden':'')+'>'+safe(data.status)+'</p>'+
     '<div class="profile-relations">'+(!selected?'<button class="button secondary" data-edit-profile>'+t('profileEdit')+'</button>':'')+
@@ -212,10 +214,10 @@ export function renderProfile({owner,person,selected,social,preview,canInvite,lo
     return heading+notice+'<div class="wish-layout">'+identityCard+'<div class="wish-pane">'+sectionNav+toolbar+
       (tiles?'<ul class="wish-grid">'+tiles+'</ul>':'<p>'+t(items?'profileEmptyWish':'profilePrivateSection')+'</p>')+'</div></div>';
   }
-  return heading+notice+'<div class="profile-column">'+sectionNav+identityCard+(!selected?'<div class="profile-sections">'+editor+email+'<a class="button secondary report-profile-link" href="#settings/privacy">'+t('settings')+'</a><a class="button secondary report-profile-link" href="#reports">'+t('reportNew')+'</a></div>':'')+'</div>';
+  return heading+notice+'<div class="profile-column">'+sectionNav+identityCard+(!selected?'<div class="profile-sections">'+editor+'<a class="button secondary report-profile-link" href="#settings">'+t('settings')+'</a><a class="button secondary report-profile-link" href="#reports">'+t('reportNew')+'</a></div>':'')+'</div>';
 }
 
-export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvite,getSitePreferences}){
+export function setupProfileUI({t,safe,num,route,render,signedIn,recoveryEnabled=()=>false,setName,canInvite,getSitePreferences}){
   let owner,person,message,shop;
   let pageTab='card',previewTab='card',boardDraft;
   const dialog=document.querySelector('#profile-dialog');
@@ -249,7 +251,7 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
   let sequence=0;
   let loading=false;
   const target=()=>location.hash.startsWith('#profile/')?location.hash.slice(9):'';
-  const renderIfOpen=()=>{if(['friends','account','shop','settings'].includes(route()))render();};
+  const renderIfOpen=()=>{if(['friends','account','shop','plus','settings'].includes(route()))render();if(Number.isFinite(shop?.balance))window.dispatchEvent(new CustomEvent('saha:cash-update',{detail:shop.balance}));};
   async function call(path,body){
     const response=await fetch('/auth/discord/'+path,body===undefined?{cache:'no-store'}:
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -258,14 +260,14 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
     return data;
   }
   async function load(){
-    if(!['friends','account','shop','settings'].includes(route()))return;
+    if(!['friends','account','shop','plus','settings'].includes(route()))return;
     const run=++sequence;
     const selected=target();
     loading=true;
     person=undefined;
     renderIfOpen();
     try{
-      const [mine,other,market]=await Promise.all([signedIn()?call('profile'):null,selected?call('profile/'+encodeURIComponent(selected)):null,route()==='shop'?call('shop'):null]);
+      const [mine,other,market]=await Promise.all([signedIn()?call('profile'):null,selected?call('profile/'+encodeURIComponent(selected)):null,['shop','plus'].includes(route())?call('shop'):null]);
       if(run===sequence){owner=mine;person=other;shop=market;}
     }catch(error){if(run===sequence)message=error.message;}
     finally{if(run===sequence){loading=false;renderIfOpen();}}
@@ -281,9 +283,23 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
     const toggle=form.querySelector('button[type=submit]');
     toggle.disabled=true;
     try{
+        if(form.dataset.account==='recovery-request'){
+          const response=await fetch('/auth/recovery/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:values.email})});
+          const result=await response.json();
+          if(!response.ok)throw Error(result.error||'recoveryUnavailable');
+          message='recoverySent';
+          renderIfOpen();
+          return;
+        }
         if(form.dataset.account==='import'){
         const {url}=await call('start',{mode:'profile'});
         location.assign(url);
+        return;
+      }
+      if(form.dataset.account==='plus-grant'){
+        await call('reports/plus',{id:values.id,tier:values.tier,days:Number(values.days)});
+        message='plusGranted';
+        renderIfOpen();
         return;
       }
       if(form.dataset.account==='puzzle'){
@@ -391,7 +407,7 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
       try{
         const {shopAction,item,enabled}=market.dataset;
         shop=await call('shop',{action:shopAction,item,enabled:enabled==='true'});
-        message=shopAction==='buy'?'shopPurchased':'accountSaved';
+        message=shopAction==='buy'?'shopPurchased':shopAction==='buyPlus'?'plusPurchased':shopAction==='claimPlusBonus'?'plusBonusClaimed':'accountSaved';
       }catch(error){message=error.message;}
       finally{market.disabled=false;renderIfOpen();}
       return;
@@ -430,6 +446,10 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
     const link=event.target.closest?.('a[href^="#profile/"]');
     if(link&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
       event.preventDefault();void openPreview(link.hash.slice(9));return;
+    }
+    if(event.target.closest?.('[data-friends-add]')){
+      document.querySelector('.friends-search input')?.focus();
+      return;
     }
     const button=event.target.closest?.('[data-friend]');
     if(!button||button.disabled)return;
@@ -604,7 +624,20 @@ export function setupProfileUI({t,safe,num,route,render,signedIn,setName,canInvi
       addPage(pageCount-1);
     }
     const pagination='<nav class="shop-pagination" aria-label="'+(arabic?'صفحات المتجر':'Shop pages')+'"><button type="button" data-shop-page="'+(shopPageIndex-1)+'" class="shop-page-prev" '+(shopPageIndex===0?'disabled':'')+'>'+ (arabic?'‹ السابق':'‹ Previous')+'</button>'+pageButtons.join('')+'<button type="button" data-shop-page="'+(shopPageIndex+1)+'" class="shop-page-next" '+(shopPageIndex+1>=pageCount?'disabled':'')+'>'+ (arabic?'التالي ›':'Next ›')+'</button></nav>';
-    return '<div class="page-head"><h1>'+t('shop')+'</h1><label>'+(arabic?'التصنيف ':'Category ')+'<select data-shop-category>'+options+'</select></label></div>'+notice+'<div class="sd-grid">'+cards.join('')+'</div>'+pagination;
+    return '<div class="page-head"><div><p class="eyebrow">'+t('shopSubtitle')+'</p><h1>'+t('shop')+'</h1></div><div class="actions"><a class="button primary" href="#plus">'+t('plusNav')+'</a><label>'+(arabic?'التصنيف ':'Category ')+'<select data-shop-category>'+options+'</select></label></div></div>'+notice+'<div class="sd-grid">'+cards.join('')+'</div>'+pagination;
   }
-  return {load,paintPreview,page:()=>route()==='settings'?renderSettings({owner,loading,message,t,safe,...getSitePreferences()}):route()==='shop'?shopPage():renderProfile({owner,person,selected:target(),social:route()==='friends',tab:pageTab,boardDraft:target()?undefined:boardDraft,loading,message,t,safe,num})};
+  function plusPage(){
+    const arabic=document.documentElement.lang==='ar';
+    const member=shop?.membership,active=Boolean(member?.active);
+    const until=member?.until?new Date(member.until).toLocaleDateString(arabic?'ar':'en',{year:'numeric',month:'long',day:'numeric'}):'';
+    const benefit=(symbol,title,copy)=>'<article class="plus-benefit"><span class="plus-benefit-icon">'+symbol+'</span><div><h3>'+title+'</h3><p>'+copy+'</p></div></article>';
+    const notice=message?'<p class="account-message" role="status">'+safe(t(message))+'</p>':'';
+    const balance=shop?.balance??0,progress=Math.min(100,Math.round(balance/240*100));
+    const action=active?'<button class="button plus-join" type="button" data-shop-action="buyPlus" '+(balance<240?'disabled':'')+'>'+t('plusRenew')+' · 240 '+t('plusCash')+'</button>':signedIn()?'<button class="button plus-join" type="button" data-shop-action="buyPlus" '+(!shop||balance<240?'disabled':'')+'>'+t('plusJoin')+'</button>':'<a class="button plus-join secondary" href="#account">'+t('discordLogin')+'</a>';
+    const controls=active?'<section class="plus-member-controls"><div><span class="plus-active-pill">'+t('plusActive')+'</span><p>'+t('plusMemberSince')+' <b>'+safe(until)+'</b></p></div><button class="button secondary" type="button" data-shop-action="claimPlusBonus" '+(!member.weeklyReady?'disabled':'')+'>'+t(member.weeklyReady?'plusClaimBonus':'plusBonusCooldown')+'</button></section>':'';
+    const ownerTools=shop?.isOwner?'<form class="plus-owner-tools" data-account="plus-grant"><div><p class="eyebrow">'+t('plusOwnerEyebrow')+'</p><h2>'+t('plusManage')+'</h2><p>'+t('plusOwnerCopy')+'</p></div><label>'+t('plusPlayer')+'<input name="id" dir="ltr" placeholder="'+t('plusPlayerHint')+'" required></label><div class="actions"><select name="tier" aria-label="'+t('plusTier')+'">'+['bronze','silver','gold','none'].map(tier=>'<option value="'+tier+'">'+t(tier==='none'?'plusRemove':'sahaBadge_'+tier)+'</option>').join('')+'</select><input name="days" type="number" min="1" max="365" value="30" required aria-label="'+t('plusDays')+'"><button class="button secondary" type="submit">'+t('accountSave')+'</button></div></form>':'';
+    const effectPreview=(kind,title,copy)=>'<article class="plus-effect-card"><div class="plus-effect-art plus-effect-'+kind+'"><span class="plus-effect-avatar"></span><span class="plus-effect-lines"><i></i><i></i><i></i></span></div><div><small>'+t('plusEffectBadge')+'</small><h3>'+title+'</h3><p>'+copy+'</p></div></article>';
+    return '<section class="plus-page">'+notice+'<header class="plus-hero"><div class="plus-hero-copy"><span class="plus-brand"><span aria-hidden="true">✦</span> SAHA PLUS</span><p class="eyebrow">'+t('plusEyebrow')+'</p><h1>'+t(active?'plusWelcome':'plusHeadline')+'</h1><p class="plus-intro">'+t('plusIntro')+'</p><div class="plus-offer"><div class="plus-offer-price"><strong>240</strong><span>'+t('plusCash')+'<small>/ 30 '+t('plusDays')+'</small></span></div>'+action+'</div><div class="plus-wallet-progress"><div><span>'+t('plusWalletProgress')+'</span><b>'+num(balance)+' / 240 '+t('plusCash')+'</b></div><span class="plus-progress-track"><i style="width:'+progress+'%"></i></span>'+(signedIn()&&!active&&balance<240?'<small>'+t('plusEarnHint')+'</small>':'')+'</div></div><aside class="plus-pass-card"><div class="plus-pass-top"><span>SAHA · MEMBERSHIP</span><b>✦</b></div><div class="plus-pass-gem">✦</div><strong>SAHA PLUS</strong><small>'+t(active?'plusActive':'plusExclusiveEffects')+'</small><div class="plus-pass-bottom"><span>30 DAYS</span><span>✧ · ✦ · ✧</span></div></aside></header>'+controls+'<section class="plus-benefits"><div class="plus-section-title"><div><p class="eyebrow">'+t('plusPerksEyebrow')+'</p><h2>'+t('plusPerksTitle')+'</h2></div><span class="plus-active-pill">'+t('plusBadgePerk')+'</span></div><div class="plus-benefit-grid">'+benefit('20%',t('plusDiscountTitle'),t('plusDiscountCopy'))+benefit('12',t('plusWeeklyTitle'),t('plusWeeklyCopy'))+benefit('+2',t('plusWinTitle'),t('plusWinCopy'))+benefit('✦',t('plusBadgeTitle'),t('plusBadgeCopy'))+benefit('♡',t('plusCommunityTitle'),t('plusCommunityCopy'))+'</div></section><section class="plus-effects"><div class="plus-section-title"><div><p class="eyebrow">'+t('plusExclusiveEffects')+'</p><h2>'+t('plusEffectTitle')+'</h2><p>'+t('plusEffectCopy')+'</p></div><span class="plus-effect-lock">♙ '+t('plusEffectLocked')+'</span></div><div class="plus-effect-grid">'+effectPreview('starlight',t('plusEffectStarlight'),t('plusEffectCopy'))+effectPreview('aurora',t('plusEffectAurora'),t('plusEffectCopy'))+'</div></section>'+ownerTools+'<footer class="plus-footnote"><span>'+t('plusFinePrint')+'</span><a href="#shop">'+t('shop')+' →</a></footer></section>';
+  }
+  return {load,paintPreview,page:()=>route()==='settings'?renderSettings({owner,loading,message,t,safe,recoveryEnabled:recoveryEnabled(),...getSitePreferences()}):route()==='shop'?shopPage():route()==='plus'?plusPage():renderProfile({owner,person,selected:target(),social:route()==='friends',tab:pageTab,boardDraft:target()?undefined:boardDraft,loading,message,t,safe,num})};
 }

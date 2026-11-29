@@ -5,6 +5,7 @@ import {prepareEarlyMembers,registerEarlyMember} from './badges.js';
 import {installReports} from './reports.js';
 import {readShop,setupShop} from './shop.js';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import express from 'express';
 import {handle,setupProfiles} from './profiles.js';
 
 const stateCookie='saha_discord_state';
@@ -49,6 +50,18 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
   const pending=new Map();
   const {players,tokens}=store.state;
   const sessions=store.state.discordSessions ??= {};
+  const recoveryTokens=store.state.recoveryTokens ??= {};
+  const mailApiKey=process.env.RESEND_API_KEY??'';
+  const mailFrom=process.env.RECOVERY_FROM_EMAIL??'';
+  const senderAddress=mailFrom.match(/<([^<>\s]+)>$/)?.[1]??mailFrom;
+  const recoveryReady=Boolean(config&&mailApiKey&&mailFrom&&!/[\r\n]/.test(mailFrom)&&mailFrom.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderAddress));
+  const recoveryRates=new Map();
+  const recoveryRate=(key,limit)=>{
+    const now=Date.now(),recent=(recoveryRates.get(key)??[]).filter(time=>now-time<15*60*1000);
+    if(recent.length>=limit){recoveryRates.set(key,recent);return false;}
+    if(recoveryRates.size>5000)for(const [oldKey,times] of recoveryRates){if(!times.some(time=>now-time<15*60*1000))recoveryRates.delete(oldKey);if(recoveryRates.size<=4000)break;}
+    recent.push(now);recoveryRates.set(key,recent);return true;
+  };
   const redirect=config ? new URL(config.redirectUri) : null;
   if(redirect && (redirect.pathname!=='/auth/discord/callback' || redirect.search || redirect.hash ||
     (redirect.protocol!=='https:' && !(redirect.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(redirect.hostname))))) {
@@ -80,7 +93,7 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
     return true;
   }
   app.use('/auth/discord',(req,res,next)=>{
-    if(['/start','/callback','/logout','/status'].includes(req.path))return next();
+    if(['/start','/callback','/logout','/status','/recovery/request','/recovery/consume'].includes(req.path))return next();
     const id=identify(req.headers.cookie)?.id;
     if(staff.level(players[id])<4&&network.active(fingerprint(req.socket.remoteAddress))){
       return res.set('Cache-Control','no-store').status(403).json({error:'networkBanned'});
@@ -88,8 +101,58 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
     return next();
   });
   app.get('/auth/discord/status',(req,res)=>res.set('Cache-Control','no-store').json({
-    enabled:Boolean(config),signedIn:Boolean(identify(req.headers.cookie))
+    enabled:Boolean(config),signedIn:Boolean(identify(req.headers.cookie)),recoveryEnabled:recoveryReady
   }));
+  app.post('/auth/recovery/request',express.json({limit:'2kb'}),async(req,res)=>{
+    if(!guard(req,res))return;
+    const email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+    const validEmail=email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const ip=String(req.ip||req.socket.remoteAddress||'unknown').slice(0,100);
+    if(!recoveryRate('ip:'+ip,100)||!validEmail||!recoveryReady)return res.status(202).json({ok:true});
+    const profile=Object.values(players).find(player=>player.discordId&&player.recoveryEmail===email);
+    if(!profile||restricted(profile,'ban')||!recoveryRate('email:'+email,3))return res.status(202).json({ok:true});
+    const now=Date.now();
+    for(const [key,grant] of Object.entries(recoveryTokens)){
+      if(grant.expires<=now||grant.id===profile.id)delete recoveryTokens[key];
+    }
+    const token=random(),tokenHash=hash(token),expires=now+10*60*1000;
+    recoveryTokens[tokenHash]={id:profile.id,expires};
+    store.save();
+    const link=new URL('/auth/recovery/consume',redirect.origin);
+    link.searchParams.set('token',token);
+    const html='<div style="max-width:520px;margin:auto;padding:28px;background:#101823;color:#e8f7ff;font:16px Arial,sans-serif;border:1px solid #31536a;border-radius:16px"><p style="color:#72dfff;font-weight:bold">SAHA · ACCOUNT ACCESS</p><h1 style="font-size:23px">Sign in to Saha</h1><p>Use this one-time link to sign in. It expires in 10 minutes.</p><p><a href="'+link.href+'" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#56d8f4;color:#07121c;text-decoration:none;font-weight:bold">Sign in to Saha</a></p><p style="color:#9fb2c1;font-size:13px">If you did not request this link, you can ignore this email.</p></div>';
+    const text='Sign in to Saha with this one-time link (expires in 10 minutes): '+link.href+'\n\nIf you did not request this link, ignore this email.';
+    try{
+      const sent=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+mailApiKey,'Content-Type':'application/json'},
+        body:JSON.stringify({from:mailFrom,to:[email],subject:'Your Saha sign-in link',html,text}),signal:AbortSignal.timeout(8000)});
+      if(!sent.ok)delete recoveryTokens[tokenHash];
+      store.save();
+    }catch{delete recoveryTokens[tokenHash];store.save();}
+    return res.status(202).json({ok:true});
+  });
+  app.get('/auth/recovery/consume',(req,res)=>{
+    res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+    if(!recoveryReady)return res.redirect('/?recovery=recoveryLoginInvalid');
+    const token=typeof req.query.token==='string'?req.query.token:'';
+    const tokenHash=token.length<=128?hash(token):'';
+    const grant=recoveryTokens[tokenHash];
+    if(!grant){return res.redirect('/?recovery=recoveryLoginInvalid');}
+    delete recoveryTokens[tokenHash];
+    const profile=players[grant.id];
+    if(grant.expires<=Date.now()||!profile?.discordId||restricted(profile,'ban')){
+      store.save();
+      return res.redirect('/?recovery=recoveryLoginInvalid');
+    }
+    const net=fingerprint(req.socket.remoteAddress);
+    if(network.active(net)&&profile.discordId!==ownerId){store.save();return res.redirect('/?recovery=recoveryLoginBlocked');}
+    dropSession(req.headers.cookie);
+    for(const [key,session] of Object.entries(sessions))if(session.expires<=Date.now())delete sessions[key];
+    const value=random();
+    sessions[hash(value)]={id:profile.id,expires:Date.now()+sessionLife};
+    store.save();
+    res.cookie(sessionCookie,value,{...cookieSettings,maxAge:sessionLife});
+    return res.redirect('/?recovery=recoveryLoginSuccess');
+  });
   app.post('/auth/discord/start',(req,res)=>{
     if(!guard(req,res)) return;
     const importing=req.body?.mode==='profile';
@@ -191,12 +254,12 @@ export function installDiscord(app,store,{config,fetcher=fetch,forgetGuest,disco
   prepareEarlyMembers(store);
   const profiles=setupProfiles({app,store,identify,guard,onUpdate:profileUpdated,presence:profilePresence,catalog,shopCatalog,ownerId,staff});
   installReports({app,store,identify,guard,ownerId,staff});
-  setupShop({app,store,identify,guard,areFriends:profiles.areFriends,catalog:shopCatalog,onEquip:profileUpdated});
+  setupShop({app,store,identify,guard,areFriends:profiles.areFriends,catalog:shopCatalog,onEquip:profileUpdated,ownerId});
   app.post('/auth/discord/logout',(req,res)=>{
     if(!guard(req,res)) return;
     dropSession(req.headers.cookie);
     res.clearCookie(sessionCookie,cookieSettings);
     return res.json({ok:true});
   });
-  return {identify,staff,network,fingerprint,installAdmin:roomOps=>staff.install(app,{identify,guard,roomOps}),...profiles};
+  return {identify,staff,network,fingerprint,installAdmin:roomOps=>staff.install(app,{identify,guard,roomOps,metrics:roomOps.metrics}),...profiles};
 }

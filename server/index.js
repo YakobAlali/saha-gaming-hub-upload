@@ -23,11 +23,21 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const store = openStore(file);
   const { players, rooms, tokens } = store.state;
+  const roomLogs=store.state.roomLogs??=[];
+  store.state.roomLogs=roomLogs;
   for (const room of Object.values(rooms)) {
     room.spectators ??= [];
     room.allowSpectators ??= true;
     room.turnSeconds ??= 0;
     room.botFill ??= false;
+    room.chat ??=[];
+    for(const message of room.chat){
+      message.id??=randomUUID();
+      if(!message.playerId){
+        const owners=Object.values(players).filter(player=>!player.bot&&player.name===message.author);
+        if(owners.length===1)message.playerId=owners[0].id;
+      }
+    }
   }
   const app = express();
   app.disable('x-powered-by');
@@ -100,7 +110,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
   const fallback = (room,id) => Boolean(room.botFill && !connected(id) && Date.now() >= (offlineSince.get(id) ?? startup) + offlineGrace);
   const roomView = (room, id) => {
     if(room.game==='orbit'&&!room.shipKey)room.shipKey=randomBytes(16).toString('hex');
-    const { shipKey, match, voiceModeration, staffVoice, staffText, staffObservers, ...visible } = room;
+    const { shipKey, match, matchChatLog, voiceModeration, staffVoice, staffText, staffObservers, ...visible } = room;
     return {
       ...visible,
       ...(shipKey&&room.game==='orbit'&&room.members.some(p=>p.id===id)?{shipKey}:{}),
@@ -113,15 +123,22 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       match: match && games.has(room.game) ? { ...games.get(room.game).view(match, id), abandoned: Boolean(match.abandoned), revision: match.revision ?? 0, matchId: match.matchId ?? room.code, phaseDuration: match.phaseDuration ?? room.turnSeconds, deadline: match.deadline ?? null, effect: match.effect ?? null } : null
     };
   };
-  const dashboard = () => ({
-    online: presence.size,
-    enabled: [...games.keys()],
-    rooms: Object.values(rooms).filter(room => room.listed).map(room => ({
-      code: room.code, name: room.name, game: room.game, count: room.members.length, capacity: room.capacity, allowSpectators: room.allowSpectators, playing: Boolean(room.match && !room.match.finished), botSeats: room.members.filter(member => players[member.id].bot).length
-    })),
-    rankings: Object.keys(players).filter(id => players[id].name && !players[id].bot && (!players[id].discordId || discordAuth.canSee(players[id],null,'stats'))).map(id=>visiblePlayer(id,null))
-      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).slice(0, 25)
-  });
+  const dashboard = () => {
+    const eligible=Object.keys(players).filter(id=>players[id].name&&!players[id].bot&&(!players[id].discordId||discordAuth.canSee(players[id],null,'stats')));
+    const now=Date.now();
+    const ranked=duration=>eligible.map(id=>({ ...visiblePlayer(id,null),wins:(players[id].matchHistory??[]).filter(row=>row.won&&row.at>=now-duration).length }))
+      .filter(entry=>entry.wins>0).sort((a,b)=>b.wins-a.wins||a.name.localeCompare(b.name)||a.id.localeCompare(b.id)).slice(0,25);
+    const roomsList=Object.values(rooms).filter(room=>room.listed).map(room=>({
+      code:room.code,name:room.name,game:room.game,count:room.members.length,capacity:room.capacity,allowSpectators:room.allowSpectators,
+      playing:Boolean(room.match&&!room.match.finished),botSeats:room.members.filter(member=>players[member.id]?.bot).length,
+      voiceEnabled:room.voiceEnabled!==false,spectators:room.spectators?.length??0,hostName:players[room.host]?.name??'',createdAt:room.createdAt??0
+    }));
+    const today=new Date().toISOString().slice(0,10);
+    return {online:presence.size,enabled:[...games.keys()],rooms:roomsList,
+      rankings:eligible.map(id=>visiblePlayer(id,null)).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name)||a.id.localeCompare(b.id)).slice(0,25),
+      dailyRankings:ranked(86400000),weeklyRankings:ranked(7*86400000),liveMatches:roomsList.filter(item=>item.playing).length,
+      matchesToday:(store.state.siteStats?.matchesByDay??[]).find(row=>row.day===today)?.count??0};
+  };
   function publish(room) {
     if (closing) return;
     voice.prune();
@@ -131,6 +148,23 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     }
     io.emit('dashboard', dashboard());
   }
+  function archiveRoomMatch(room){
+    const match=room?.match;
+    if(!match?.finished||match.roomLogSaved)return false;
+    match.roomLogSaved=true;
+    const finishedAt=match.finishedAt??=Date.now();
+    const startedAt=match.startedAt??room.createdAt??finishedAt;
+    roomLogs.unshift({
+      id:match.matchId??randomUUID(),code:room.code,name:room.name,game:room.game,
+      startedAt,finishedAt,durationMs:Math.max(0,finishedAt-startedAt),
+      abandoned:Boolean(match.abandoned),winners:[...(match.winners??[])],
+      players:(match.players??room.members.map(member=>member.id)).map(playerId=>({id:playerId,name:players[playerId]?.name??'',bot:Boolean(players[playerId]?.bot)})),
+      chat:(room.matchChatLog??room.chat??[]).map(message=>({id:message.id,playerId:message.playerId,author:message.author,text:message.text,time:message.time,editedAt:message.editedAt??null}))
+    });
+    delete room.matchChatLog;
+    if(roomLogs.length>500)roomLogs.length=500;
+    return true;
+  }
   function resetDeadline(room) {
     const seconds=games.get(room.game)?.deadlineSeconds?.(room.match,room.turnSeconds) ?? room.turnSeconds;
     room.match.phaseDuration=seconds;
@@ -138,6 +172,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
   }
 
   function award(room) {
+    archiveRoomMatch(room);
     const winners=room.match.winners ?? [];
     const played=room.match.startedAt?Math.min(3*3600000,Math.max(0,Date.now()-room.match.startedAt)):0;
     for (const member of room.members) {
@@ -148,14 +183,28 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       stats.played++;
       if(!room.match.abandoned)player.playedMs=(player.playedMs??0)+played;
       const won=winners.includes(player.id);
-      player.recentGames=latestGames([{game:room.game,at:Date.now(),won,
+      const at=Date.now();
+      player.matchHistory=[{at,won,game:room.game},...(player.matchHistory??[])].slice(0,2500);
+      player.recentGames=latestGames([{game:room.game,at,won,
         outcome:room.match.abandoned?'abandoned':won?'win':winners.length?'loss':'draw'},...(player.recentGames??[])]);
+      io.to('player:'+member.id).emit('account:activity',{recentGames:player.recentGames});
       if(winners.includes(player.id)) {
         stats.wins++;
         player.points = (player.points ?? 0) + 3;
         player.coins = (player.coins ?? Math.max(0, player.points - 3)) + 3;
+        if(player.sahaPlus?.until>Date.now())player.shopBonusCash=(player.shopBonusCash??0)+2;
       }
+      const balance=Math.max(0,(player.coins??player.points??0)+(player.shopPuzzle?.credit??0)+(player.shopGrantedPoints??0)+(player.shopBonusCash??0)-(player.shopSpent??0));
+      io.to('player:'+member.id).emit('account:cash',{balance});
     }
+    const day=new Date().toISOString().slice(0,10);
+    const siteStats=store.state.siteStats??={matchesByDay:[]};
+    siteStats.matchesByDay??=[];
+    let row=siteStats.matchesByDay.find(entry=>entry.day===day);
+    if(!row){row={day,count:0};siteStats.matchesByDay.push(row);}
+    row.count++;
+    siteStats.matchesByDay=siteStats.matchesByDay.slice(-400);
+    store.save();
   }
 
   function move(room, id, input, automated = false) {
@@ -267,6 +316,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     if (room.members.length < min || !room.members.every(member =>
       players[member.id].bot || ((!requireReady || member.ready) && (online(member.id) || (!requireReady && room.botFill))))) invalid('notReady');
     room.match = game.start(room.members.map(member => member.id));
+    room.matchChatLog=(room.chat??[]).map(message=>({...message}));
     if(room.game==='replica-ar'||room.game==='replica-en') room.match.strictValidation=room.botFill===true;
     Object.assign(room.match,{ matchId:randomUUID(), revision:0, startedAt:Date.now(), automationAt:Date.now() });
     room.members.forEach(member => { member.ready = false; });
@@ -293,6 +343,12 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
   }
 
   function closeRoom(room){
+    if(room.match&&!room.match.finished){
+      room.match.abandoned=true;
+      room.match.winners=[];
+      Object.assign(room.match,{finished:true,deadline:null,revision:(room.match.revision??0)+1});
+      archiveRoomMatch(room);
+    }else archiveRoomMatch(room);
     clearTimeout(timersByRoom.get(room.code));
     timersByRoom.delete(room.code);
     for(const id of [...room.members.map(m=>m.id),...room.spectators]){
@@ -306,6 +362,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       if(room.match&&!room.match.finished){
         Object.assign(room.match,{finished:true,abandoned:true,winners:[],deadline:null,revision:(room.match.revision??0)+1});
         room.members.forEach(member=>{member.ready=false;});
+        archiveRoomMatch(room);
       }
       if(room.shipSession?.members.includes(id))delete room.shipSession;
       room.members=room.members.filter(m=>m.id!==id);
@@ -318,6 +375,11 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     io.to('player:'+id).emit('room',null);
   }
   discordAuth.installAdmin({
+    metrics:()=>({totalAccounts:Object.values(players).filter(p=>p.discordId).length,online:presence.size,
+      activeRooms:Object.values(rooms).length,publicRooms:Object.values(rooms).filter(room=>room.listed).length,
+      liveMatches:Object.values(rooms).filter(room=>room.match&&!room.match.finished).length,
+      matchesToday:dashboard().matchesToday,plusMembers:Object.values(players).filter(p=>p.sahaPlus?.until>Date.now()).length,
+      games:Object.entries(Object.values(players).reduce((all,p)=>{for(const [game,stats] of Object.entries(p.gameStats??{}))all[game]=(all[game]??0)+stats.played;return all;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5)}),
     observe(id,room){
       const prior=memberRoom(id);
       if(prior===room)return true;
@@ -370,7 +432,12 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     }
   },1000);
   expiredMutes.unref();
-  for (const room of Object.values(rooms)) schedule(room);
+  let recoveredRoomLogs=false;
+  for (const room of Object.values(rooms)) {
+    if(archiveRoomMatch(room))recoveredRoomLogs=true;
+    schedule(room);
+  }
+  if(recoveredRoomLogs)store.save();
   io.on('connection', socket => {
     const identity=discordAuth.identify(socket.request.headers.cookie,true);
     const net=discordAuth.fingerprint(socket.request.socket.remoteAddress);
@@ -400,12 +467,12 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
     offlineSince.delete(id);
     socket.join('player:' + id);
     const current = memberRoom(id);
-    socket.emit('hello', { token, discord:Boolean(identity), player: {...playerView(id),avatar:identity?discordAuth.accountAvatar(id):''}, room: current ? roomView(current, id) : null });
+    socket.emit('hello', { token, discord:Boolean(identity), player: {...playerView(id),recentGames:players[id].recentGames??[],avatar:identity?discordAuth.accountAvatar(id):''}, room: current ? roomView(current, id) : null });
     if(identity)pushInbox(id);
     publish(current);
 
     let times = [];
-    function on(event, action) {
+    function on(event, action, returnData=false) {
       socket.on(event, (payload, ack) => {
         if (typeof ack !== 'function') return;
         if(restricted(players[id],'ban'))return ack({ok:false,error:'accountBanned'});
@@ -414,12 +481,12 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
         if (times.length >= 20) return ack({ ok: false, error: 'slow' });
         times.push(now);
         try {
-          const room = action(payload && typeof payload === 'object' ? payload : {});
-          store.save();
-          ack({ ok: true });
-          publish(room);
+          const result = action(payload && typeof payload === 'object' ? payload : {});
+          if(!returnData)store.save();
+          ack(returnData?{ok:true,...result}:{ok:true});
+          if(!returnData)publish(result);
         } catch (error) {
-          const known = ['badName','badRoom','badCode','full','already','noRoom','badMessage','slow','forbidden','unavailable','notReady','badMove','running','spectatorsDisabled','spectatorsFull','badReaction','stale','tooManyPlayers','accountMuted'];
+          const known = ['badName','badRoom','badCode','full','already','noRoom','badMessage','messageMissing','notMessageAuthor','slow','forbidden','unavailable','notReady','badMove','running','spectatorsDisabled','spectatorsFull','badReaction','stale','tooManyPlayers','accountMuted'];
           if (!known.includes(error.message)) console.error(error);
           ack({ ok: false, error: known.includes(error.message) ? error.message : 'serverError' });
         }
@@ -475,6 +542,7 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
         return room;
       }
       if (room.match && !room.match.finished) invalid('running');
+      if(room.match?.finished)archiveRoomMatch(room);
       room.members = room.members.filter(member => member.id !== id);
       if (room.match?.finished) room.match = null;
       io.to('player:' + id).emit('room', null);
@@ -505,10 +573,48 @@ export function createHub({ file = resolve(root, 'data/hub.db'), games = default
       if(restricted(players[id],'mute')||room.staffText?.[id])invalid('accountMuted');
       const message = clean(text, 300);
       if (!message) invalid('badMessage');
-      room.chat.push({ id: randomUUID(), author: players[id].name, text: message, time: Date.now() });
+      const entry={id:randomUUID(),playerId:id,author:players[id].name,text:message,time:Date.now()};
+      room.chat.push(entry);
+      if(room.match&&!room.match.finished&&room.members.some(member=>member.id===id)){
+        (room.matchChatLog??=[]).push({...entry});
+        if(room.matchChatLog.length>300)room.matchChatLog.shift();
+      }
       if (room.chat.length > 75) room.chat.shift();
       return room;
     });
+    on('chat:edit', ({ messageId,text }) => {
+      const room=requireRoom();
+      if(restricted(players[id],'mute')||room.staffText?.[id])invalid('accountMuted');
+      const message=room.chat.find(entry=>entry.id===messageId);
+      if(!message)invalid('messageMissing');
+      if(message.playerId!==id)invalid('notMessageAuthor');
+      const updated=clean(text,300);
+      if(!updated)invalid('badMessage');
+      message.text=updated;
+      message.editedAt=Date.now();
+      const transcript=room.matchChatLog?.find(entry=>entry.id===message.id);
+      if(transcript){transcript.text=updated;transcript.editedAt=message.editedAt;}
+      for(const log of roomLogs){const archived=log.chat.find(entry=>entry.id===message.id);if(archived){archived.text=updated;archived.editedAt=message.editedAt;}}
+      return room;
+    });
+    on('chat:delete',({messageId})=>{
+      const room=requireRoom();
+      const index=room.chat.findIndex(entry=>entry.id===messageId);
+      if(index<0)invalid('messageMissing');
+      const [message]=room.chat.splice(index,1);
+      if(message.playerId!==id){room.chat.splice(index,0,message);invalid('notMessageAuthor');}
+      if(room.matchChatLog)room.matchChatLog=room.matchChatLog.filter(entry=>entry.id!==message.id);
+      for(const log of roomLogs)log.chat=log.chat.filter(entry=>entry.id!==message.id);
+      return room;
+    });
+    on('room:history',()=>{
+      if(discordAuth.staff.level(players[id])<2)invalid('forbidden');
+      const logs=roomLogs.slice(0,200).map(log=>({...log,
+        players:(log.players??[]).map(member=>({...member,profile:Boolean(players[member.id]?.discordId)})),
+        chat:(log.chat??[]).map(message=>({...message,profile:Boolean(players[message.playerId]?.discordId)}))
+      }));
+      return {logs};
+    },true);
     function hostRoom() {
       const room = requireRoom();
       if (room.host !== id) invalid('forbidden');

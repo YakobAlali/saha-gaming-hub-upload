@@ -88,7 +88,9 @@ export function installReports({app,store,identify,guard,ownerId,staff}){
     const actor=authorize(req,res,4);
     if(!actor)return;
     const {id,tier,days}=req.body??{};
-    const player=typeof id==='string'&&Object.hasOwn(players,id)?players[id]:null;
+    const query=typeof id==='string'?id.trim():'';
+    const player=Object.hasOwn(players,query)?players[query]:players[store.playerByNumber(query)]??
+      Object.values(players).find(entry=>entry.discordId===query||entry.discordHandle?.toLowerCase()===query.replace(/^@/,'').toLowerCase());
     if(!player?.discordId||(!plusTiers.includes(tier)&&tier!=='none')||
       (tier!=='none'&&(!Number.isInteger(days)||days<1||days>365)))return res.status(400).json({error:'plusInvalid'});
     if(tier==='none')delete player.sahaPlus;

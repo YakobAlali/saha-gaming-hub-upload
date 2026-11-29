@@ -38,13 +38,19 @@ export function createAdministration(store,ownerId,network){
     store.save();
     return null;
   }
-  function install(app,{identify,guard,roomOps}){
+  function install(app,{identify,guard,roomOps,metrics}){
     const path='/auth/discord/admin';
     const read=(req,res)=>{
       res.set('Cache-Control','no-store');
       return players[identify(req.headers.cookie)?.id];
     };
     app.get(path+'/access',(req,res)=>res.json({role:role(read(req,res))}));
+    app.get(path+'/overview',(req,res)=>{
+      const actor=read(req,res);
+      if(role(actor)!=='owner')return res.status(403).json({error:'forbidden'});
+      res.set('Cache-Control','no-store');
+      return res.json(metrics?.()??{});
+    });
     app.get(path+'/audit',(req,res)=>{
       const actor=read(req,res);
       if(level(actor)<3)return res.status(403).json({error:'forbidden'});

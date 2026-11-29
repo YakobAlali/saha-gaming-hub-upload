@@ -2,8 +2,8 @@ import {reportDetails} from './reports.js';
 import {catalog} from './catalog.js';
 
 const levels={member:0,helper:1,shopkeeper:1,moderator:2,admin:3,owner:4};
-export function setupAdmin({route,t,safe,render,go,notify}){
-  let role='member',snapshot,error,query='',sequence=0,tab='users',pageNumber=1,tickets=[],ticketFilter='pending';
+export function setupAdmin({route,t,safe,render,go,notify,icon}){
+  let role='member',snapshot,error,query='',sequence=0,tab='users',pageNumber=1,tickets=[],ticketFilter='pending',ownerStats=null;
   let audit={items:[],page:1,total:0,pageSize:25},auditCategory='all',auditQuery='',auditPage=1;
   async function api(path='',body){
     const response=await fetch('/auth/discord/'+(path.startsWith('/reports')?path.slice(1):'admin'+path),body===undefined?{cache:'no-store'}:{
@@ -21,7 +21,8 @@ export function setupAdmin({route,t,safe,render,go,notify}){
       const data=await api('?'+new URLSearchParams({q:query,scope,page:pageNumber}));
       const reports=tab==='tickets'&&levels[data.role]>=3?await api('/reports'):null;
       const history=tab==='audit'&&levels[data.role]>=3?await api('/audit?'+new URLSearchParams({category:auditCategory,q:auditQuery,page:auditPage})):null;
-      if(run===sequence){if(history)audit=history;snapshot=data;role=data.role;error=null;tickets=reports?.items??[];}
+      const stats=data.role==='owner'?await api('/overview'):null;
+      if(run===sequence){if(history)audit=history;snapshot=data;role=data.role;error=null;tickets=reports?.items??[];ownerStats=stats;}
     }
     catch(e){if(run===sequence){snapshot=null;error=e.message;}}
     if(run===sequence&&route()==='admin')render();
@@ -138,6 +139,13 @@ export function setupAdmin({route,t,safe,render,go,notify}){
       '<button class="button secondary" data-staff-page="'+(snapshot.page-1)+'">'+t('adminPrev')+'</button>':'')+
       '<span>'+snapshot.page+' / '+pages+'</span>'+(snapshot.page<pages?
       '<button class="button secondary" data-staff-page="'+(snapshot.page+1)+'">'+t('adminNext')+'</button>':'')+'</div>':'';
+    const metric=(symbol,label,value)=>'<article class="staff-metric"><span class="square-icon">'+icon(symbol)+'</span><div><small>'+t(label)+'</small><strong>'+new Intl.NumberFormat(document.documentElement.lang).format(value)+'</strong></div></article>';
+    const overview='<section class="staff-overview" aria-label="'+t('adminOverview')+'">'+metric('users-round','adminMetricAccounts',snapshot.total)+
+      metric('door-open','adminMetricRooms',snapshot.rooms.length)+metric('swords','adminMetricMatches',snapshot.rooms.filter(item=>item.running).length)+'</section>';
+    const ownerOverview=rank===4&&ownerStats?'<section class="owner-dashboard"><header><p class="eyebrow">'+t('ownerDashboardEyebrow')+'</p><h2>'+t('ownerDashboardTitle')+'</h2></header><div class="staff-overview">'+
+      metric('users-round','adminMetricOnline',ownerStats.online)+metric('door-open','adminMetricPrivateRooms',ownerStats.activeRooms)+metric('globe-2','adminMetricPublicRooms',ownerStats.publicRooms)+
+      metric('swords','adminMetricDailyMatches',ownerStats.matchesToday)+metric('sparkles','adminMetricPlusMembers',ownerStats.plusMembers)+'</div><div class="owner-top-games"><h3>'+t('ownerTopGames')+'</h3><ol>'+
+      ownerStats.games.map(([game,count])=>'<li><span>'+safe(t(game)[0])+'</span><b>'+new Intl.NumberFormat(document.documentElement.lang).format(count)+'</b></li>').join('')+'</ol></div></section>':'';
     const network=tab==='sanctions'&&rank===4?'<section class="panel profile-block"><h2>'+t('adminNetworks')+'</h2>'+
       (snapshot.networkBans.map(entry=>'<details class="staff-entry"><summary><bdi>'+safe(entry.name)+'</bdi>'+(entry.username?' · <bdi>@'+safe(entry.username)+'</bdi>':'')+' · '+
         safe(new Date(entry.until).toLocaleString())+'</summary><p>'+safe(entry.reason)+'</p>'+
@@ -152,12 +160,12 @@ export function setupAdmin({route,t,safe,render,go,notify}){
         t('reportReject')+'</button></div>'+status+'</form>':'')+'</details>').join('');
       content='<section class="panel profile-block"><h2>'+t('reportQueue')+'</h2><div class="profile-tabs">'+filters+'</div>'+
         (list||'<p>'+t('reportEmpty')+'</p>')+'</section>';
-    }else if(tab==='rooms')content='<section class="panel profile-block"><h2>'+t('rooms')+'</h2>'+(rooms||'<p>'+t('noRooms')+'</p>')+'</section>';
+    }else if(tab==='rooms')content='<section class="panel profile-block"><div class="admin-room-log-head"><h2>'+t('rooms')+'</h2>'+(rank>=2?'<button type="button" class="button secondary" data-action="room-history">'+icon('history')+t('roomHistory')+'</button>':'')+'</div>'+(rooms||'<p>'+t('noRooms')+'</p>')+'</section>';
     else if(tab==='audit')content=auditContent;
     else content='<section class="panel profile-block"><h2>'+t('adminTab_'+tab)+'</h2>'+search+
       (tab==='users'&&rank===4?'<p>'+t('adminNetworkHint')+'</p>':'')+
       (accounts||'<p>'+t(tab==='sanctions'?'adminNoSanctions':'profileMissing')+'</p>')+pagination+'</section>'+network;
-    return intro+'<p>'+t('staff_'+snapshot.role)+'</p>'+navigation+'<div class="staff-grid">'+content+'</div>';
+    return intro+overview+ownerOverview+'<p class="staff-role">'+t('staff_'+snapshot.role)+'</p>'+navigation+'<div class="staff-grid">'+content+'</div>';
   }
   return {page,access};
 }

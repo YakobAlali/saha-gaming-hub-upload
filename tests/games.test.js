@@ -207,7 +207,7 @@ test('classic card games keep hands private and complete a deal',()=>{
   }
 });
 
-test('social games hide secrets and reveal a complete drawing relay',()=>{
+test('social deduction game hides secrets and reveals only its final choice',()=>{
   const ids=['a','b','c'];
   const circle=games.get('undercover');
   let state=circle.start(ids);
@@ -222,17 +222,7 @@ test('social games hide secrets and reveal a complete drawing relay',()=>{
   state=circle.move(state,ids[state.spy],{type:'identify',value:state.secret});
   assert.deepEqual(state.winners,[ids[state.spy]]);
 
-  const sketch=games.get('sketch');
-  state=sketch.start(ids);
-  state=sketch.move(state,'a',{type:'mode',value:'relayWrite'});
-  for(const id of ids)state=sketch.move(state,id,{type:'relayWrite',value:'Prompt '+id});
-  assert.equal(sketch.view(state,'watcher').party.prompt,null);
-  assert.equal(sketch.view(state,'a').party.prompt,'Prompt c');
-  assert.deepEqual(sketch.view(state,'a').party.album,[]);
-  for(const id of ids)state=sketch.move(state,id,{type:'relayDraw',value:[0,1024,4095]});
-  for(const id of ids)state=sketch.move(state,id,{type:'relayGuess',value:'Guess '+id});
-  assert.equal(state.finished,true);
-  assert.equal(sketch.view(state,'watcher').party.album.length,3);
+  assert.equal(games.has('sketch'),false);
 });
 
 test('OG places stop at 100 and expired subscription badges disappear',()=>{

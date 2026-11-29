@@ -6,8 +6,6 @@ const topics=[
   [['البيتزا','Pizza'],['الفشار','Popcorn'],['الفراولة','Strawberry'],['المثلجات','Ice cream']],
   [['المظلة','Umbrella'],['المغناطيس','Magnet'],['المصباح','Lantern'],['الساعة','Clock']]
 ];
-const drawingWords=[['منارة','Lighthouse'],['سلحفاة','Turtle'],['بالون','Balloon'],['مرآة','Mirror'],
-  ['بركان','Volcano'],['قارب','Boat'],['روبوت','Robot'],['قمر','Moon'],['مفتاح','Key'],['فراشة','Butterfly']];
 const clean=value=>typeof value==='string'?value.replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,100):'';
 const normal=value=>clean(value).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\s]+/g,'').replace(/[أإآ]/g,'ا');
 const artValid=art=>Array.isArray(art)&&art.length>0&&art.length<=1120&&art.every(item=>{
@@ -56,63 +54,6 @@ export function socialGames({shuffle,base,advance,finish,active,view}){
         secret:state.finished||seat>=0&&seat!==state.spy?state.choices[state.secret]:null,
         options:seat===state.spy&&state.phase==='identify'&&!state.finished?state.choices:[],
         revealed:state.finished?state.players[state.spy]:null}});
-    }
-  };
-  const sketch={
-    humanOnly:true,
-    deadlineSeconds:(state,configured)=>configured||(state.phase==='draw'||state.phase==='relayDraw'?90:45),
-    timeoutMove:()=>({type:'timeout'}),
-    start(players){return {...base(players),phase:'mode',drawer:0,scores:players.map(()=>0),
-      pool:shuffle([...drawingWords]).slice(0,players.length),art:[],album:[]};},
-    move(state,id,input,{automated}={}){
-      if(!active(state,id)||!input||typeof input!=='object')return null;
-      const timed=automated&&input.type==='timeout';
-      if(state.phase==='mode'){
-        if(!timed&&(input.type!=='mode'||!['draw','relayWrite'].includes(input.value)))return null;
-        state.phase=timed?'draw':input.value;return state;
-      }
-      if(state.phase.startsWith('relay')){
-        const drawing=state.phase==='relayDraw';
-        const value=drawing?input.value:clean(input.value);
-        if(!timed&&(input.type!==state.phase||!(drawing?artValid(value):value)))return null;
-        const step={relayWrite:0,relayDraw:1,relayGuess:2}[state.phase];
-        const chain=(state.turn-step+state.players.length)%state.players.length;
-        state.album[chain]??={};
-        state.album[chain][state.phase]=timed?(drawing?[]:''):value;
-        advance(state);
-        if(state.turn===0){
-          if(step===2)return finish(state);
-          state.phase=step===0?'relayDraw':'relayGuess';
-        }
-        return state;
-      }
-      if(state.phase==='draw'){
-        if(!timed&&(input.type!=='draw'||!artValid(input.value)))return null;
-        state.art=timed?[]:input.value;state.phase='guess';state.attempts=0;advance(state);return state;
-      }
-      const guess=clean(input.value);
-      if(!timed&&(input.type!=='guess'||!guess))return null;
-      const correct=!timed&&state.pool[state.drawer].some(word=>normal(word)===normal(guess));
-      if(correct){state.scores[state.turn]+=2;state.scores[state.drawer]++;}
-      if(correct||++state.attempts===state.players.length-1){
-        state.album.push({relayWrite:state.pool[state.drawer],relayDraw:state.art});
-        if(++state.drawer===state.players.length){
-          const high=Math.max(...state.scores);
-          return finish(state,state.scores.flatMap((n,i)=>n===high&&high>0?[i]:[]));
-        }
-        state.turn=state.drawer;state.art=[];state.phase='draw';
-      }else advance(state);
-      return state;
-    },
-    view(state,id){
-      const seat=state.players.indexOf(id);
-      const step=state.phase==='relayDraw'?1:2;
-      const chain=(seat-step+state.players.length)%state.players.length;
-      const previous=seat>=0?state.album[chain]:null;
-      return view(state,id,{party:{kind:'sketch',phase:state.phase,
-        prompt:state.phase==='draw'&&seat===state.drawer?state.pool[state.drawer]:state.phase==='relayDraw'&&previous?.relayWrite||null,
-        art:state.phase==='guess'?state.art:state.phase==='relayGuess'?previous?.relayDraw??[]:[],
-        scores:state.scores,album:state.finished?state.album:[]}});
     }
   };
   const codenames={

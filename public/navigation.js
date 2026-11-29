@@ -1,6 +1,6 @@
 const sections=[
   ['home','layout-grid'],['games','gamepad-2'],['rooms','users-round'],
-  ['friends','users-round'],['shop','shopping-bag'],['rankings','trophy']
+  ['friends','users-round'],['shop','shopping-bag'],['plus','sparkles'],['rankings','trophy']
 ];
 const routes=new Set([...sections.map(([page])=>page),'room','account','reports','admin','settings']);
 export function route(hash=location.hash){

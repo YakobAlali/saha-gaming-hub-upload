@@ -119,6 +119,51 @@ test('public listing and exactly-once scoring from a registered game engine', as
   }
 });
 
+test('match wins populate daily and weekly rankings and persist with site activity', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'saha-rankings-'));
+  const file = join(directory, 'hub.db');
+  const engine = {
+    start: ([first]) => ({ first, finished:false }),
+    view: state => ({ finished:state.finished }),
+    move: (state, id, move) => id === state.first && move === 'win' ? { ...state, finished:true, winners:[id] } : null
+  };
+  let hub = await launch({ file, games:new Map([['chess', engine]]) });
+  try {
+    const host = await connect(hub);
+    const guest = await connect(hub);
+    const created = event(host.socket, 'room');
+    await send(host, 'room:create', { nickname:'Winner', name:'Ranking test', game:'chess' });
+    const { code } = await created;
+    await send(guest, 'room:join', { nickname:'Guest', code });
+    await send(host, 'room:ready');
+    await send(guest, 'room:ready');
+    await send(host, 'match:start');
+    const finished = event(guest.socket, 'dashboard', data => data.dailyRankings.some(row => row.name === 'Winner'));
+    const recent = event(host.socket, 'account:activity', data => data.recentGames?.[0]?.game === 'chess');
+    await send(host, 'match:move', { move:'win' });
+    const dashboard = await finished;
+    assert.equal((await recent).recentGames[0].outcome,'win');
+    assert.equal(dashboard.dailyRankings[0].wins, 1);
+    assert.equal(dashboard.weeklyRankings[0].wins, 1);
+    assert.equal(dashboard.matchesToday, 1);
+    host.socket.disconnect();
+    guest.socket.disconnect();
+  } finally {
+    await hub.close();
+  }
+
+  hub = await launch({ file, games:new Map([['chess', engine]]) });
+  try {
+    const returning = await connect(hub);
+    assert.equal(returning.dashboard().dailyRankings[0].name, 'Winner');
+    assert.equal(returning.dashboard().matchesToday, 1);
+    returning.socket.disconnect();
+  } finally {
+    await hub.close();
+    await rm(directory, { recursive:true, force:true });
+  }
+});
+
 test('spectators join a full active room and see moves without player privileges', async () => {
   const hub = await launch({ file:':memory:' });
   try {
@@ -350,7 +395,7 @@ test('Discord links a guest, validates browser state, and revokes the web sessio
     assert.ok(exchangedVerifier.length>=43);
     const session=cookies(success).find(value=>value.startsWith('saha_discord_session='));
     assert.ok(success.headers.getSetCookie().some(value=>value.startsWith(session)&&value.includes('HttpOnly')));
-    assert.deepEqual(await status(session),{enabled:true,signedIn:true});
+    assert.deepEqual(await status(session),{enabled:true,signedIn:true,recoveryEnabled:false});
     const oldGuest=await connect(hub,guest.hello.token);
     assert.notEqual(oldGuest.hello.player.id,guest.hello.player.id);
     const browser=io(hub.url,{transports:['websocket'],autoConnect:false,extraHeaders:{Cookie:session}});
@@ -470,6 +515,9 @@ test('profile sections follow privacy rules and friend requests require acceptan
     const alice=await authorize('alice');
     const bob=await authorize('bob');
     assert.equal(alice.profile.username,'alice');
+    const deniedEffect=await post('profile',{cardEffect:'starlight'},bob.session);
+    assert.equal(deniedEffect.status,400);
+    assert.equal((await deniedEffect.json()).error,'plusRequired');
     assert.ok(alice.profile.achievements.some(badge=>badge.id==='owner'));
     assert.equal((await get('admin',bob.session)).status,403);
     const staffAction=(action,id,value,extra={})=>post('admin',{action,id,value,...extra},alice.session);
@@ -493,6 +541,8 @@ test('profile sections follow privacy rules and friend requests require acceptan
     assert.equal((await post('reports/review',{id:reportId,status:'confirmed'},alice.session)).status,200);
     assert.equal((await post('reports/review',{id:reportId,status:'confirmed'},alice.session)).status,409);
     assert.equal((await post('reports/plus',{id:bob.profile.id,tier:'gold',days:30},alice.session)).status,200);
+    assert.equal((await post('profile',{cardEffect:'aurora'},bob.session)).status,200);
+    assert.equal((await (await get('profile',bob.session)).json()).cardEffect,'aurora');
     const badges=(await (await get('profile',bob.session)).json()).achievements;
     assert.deepEqual(badges.find(badge=>badge.id==='hunter'),{id:'hunter',value:1});
     assert.ok(badges.some(badge=>badge.id==='gold'));
@@ -659,7 +709,7 @@ test('profile sections follow privacy rules and friend requests require acceptan
       assert.equal(afterPuzzle.puzzle.solved,true);
       assert.equal(afterPuzzle.balance,24);
       const usedReward=await post('shop',{action:'buy',item:'test-effect'},bob.session);
-      assert.equal((await usedReward.json()).balance,22);
+      assert.equal((await usedReward.json()).balance,23);
       assert.equal((await (await get('profile',bob.session)).json()).points,0);
       const appearance={cosmeticSelection:{decoration:'',effect:'test-effect'}};
       assert.equal((await post('profile',appearance,bob.session)).status,200);
@@ -669,7 +719,7 @@ test('profile sections follow privacy rules and friend requests require acceptan
       assert.equal(updatedProfile.cosmeticItems.length,2);
       assert.equal((await post('profile',{cosmeticSelection:{effect:'not-owned'}},bob.session)).status,400);
       assert.equal((await staffAction('grantPoints',bob.profile.id,300,{reason:'Shop test credit'})).status,200);
-      assert.equal((await (await get('shop',bob.session)).json()).balance,322);
+      assert.equal((await (await get('shop',bob.session)).json()).balance,323);
       assert.equal((await send(a,'room:leave')).ok,true);
       assert.equal((await send(b,'room:leave')).ok,true);
       const created=event(receiver,'room',room=>room?.name==='Private staff test');

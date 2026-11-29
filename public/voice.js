@@ -158,7 +158,7 @@ export function setupVoice({socket,getRoom,t,safe,notify,call}) {
     audio.autoplay=true;
     audio.hidden=true;
     document.body.append(audio);
-    const link={pc,audio,candidates:[],tasks:Promise.resolve()};
+    const link={pc,audio,candidates:[],tasks:Promise.resolve(),retried:false,playWarned:false};
     links.set(id,link);
     const track=stream?.getAudioTracks()[0];
     if(track) pc.addTransceiver(track,{streams:[stream],direction:'sendrecv'});
@@ -170,10 +170,20 @@ export function setupVoice({socket,getRoom,t,safe,notify,call}) {
       audio.srcObject=event.streams[0] ?? new MediaStream([event.track]);
       trackVoice(id,audio.srcObject);
       updateAudio();
-      audio.play().catch(()=>{});
+      audio.play().catch(()=>{if(!link.playWarned){link.playWarned=true;notify('voicePlaybackBlocked');}});
     };
     pc.onconnectionstatechange=paint;
-    pc.oniceconnectionstatechange=paint;
+    pc.oniceconnectionstatechange=()=>{
+      paint();
+      if(pc.iceConnectionState==='failed'&&link.initiator&&!link.retried){
+        link.retried=true;
+        enqueue(id,async current=>{
+          if(current!==link||pc.signalingState==='closed')return;
+          await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));
+          if(pc.signalingState!=='closed')send(id,pc.localDescription.toJSON());
+        });
+      }else if(pc.iceConnectionState==='failed')notify('voiceNetworkFailed');
+    };
     return link;
   }
   function enqueue(id,task) {
@@ -191,6 +201,7 @@ export function setupVoice({socket,getRoom,t,safe,notify,call}) {
     const ids=new Set(self()?.hostDeaf?[]:roster.filter(item=>!item.hostDeaf).map(item=>item.id));
     for(const id of links.keys()) if(!ids.has(id)) closeLink(id);
     for(const id of ids) if(id!==context.id && context.id<id && !links.has(id)) {
+      peer(id).initiator=true;
       enqueue(id,async ({pc})=>{
         await pc.setLocalDescription(await pc.createOffer());
         if(pc.signalingState!=='closed') send(id,pc.localDescription.toJSON());

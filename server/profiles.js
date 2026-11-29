@@ -17,6 +17,16 @@ const clean=(value,max)=>typeof value==='string'?value.trim().replace(/[\p{Cc}\p
 export const handle=value=>typeof value==='string'&&/^[a-z0-9_.]{2,32}$/.test(value)?value:'';
 const key=(a,b)=>[a,b].sort().join('|');
 
+export function qualifiedGameVariety(gameStats,gameIds){
+  const wins=gameIds.map(id=>Math.max(0,Number(gameStats?.[id]?.wins)||0)).sort((a,b)=>b-a);
+  let qualified=0;
+  for(const count of wins){
+    if(count<10+qualified*5)break;
+    qualified++;
+  }
+  return qualified;
+}
+
 export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalog,shopCatalog,ownerId,staff}){
   const {players}=store.state;
   const relations=store.state.friendships??={};
@@ -41,8 +51,10 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
     return {decoration:equipped('decoration'),effect:equipped('effect')};
   }
   function accountTheme(p){
+    const plusActive=Boolean(p.sahaPlus?.until>Date.now());
+    const cardEffect=['starlight','aurora'].includes(p.profileCardEffect)&&!plusActive?'none':p.profileCardEffect??'none';
     return {themeTop:p.profileThemeTop??'',themeBottom:p.profileThemeBottom??'',
-      displayStyle:p.profileDisplayStyle??null,cardEffect:p.profileCardEffect??'none',nameStyle:p.profileNameStyle??'default',frame:p.profileFrame??'none'};
+      displayStyle:p.profileDisplayStyle??null,cardEffect,nameStyle:p.profileNameStyle??'default',frame:p.profileFrame??'none'};
   }
   function view(p,viewer){
     const self=viewer===p.id;
@@ -59,14 +71,14 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
     const hidden=p.profileHiddenBadges??[];
     const rank=id=>order.includes(id)?order.indexOf(id):order.length;
     const achievements=earned.filter(b=>!hidden.includes(b.id)).sort((a,b)=>rank(a.id)-rank(b.id));
-    const variety=Object.values(p.gameStats??{}).filter(game=>game.played>0).length;
-    if(variety>=2&&(self||can('stats'))){
+    const variety=qualifiedGameVariety(p.gameStats??{},catalog.map(game=>game.id));
+    if(variety>=1&&(self||can('stats'))){
       const badge={id:'variety',value:variety};
       earned.push(badge);
       if(!hidden.includes(badge.id))achievements.push(badge);
     }
     achievements.sort((a,b)=>rank(a.id)-rank(b.id));
-    return {...summary(p),achievements,...(self?{badgeCollection:earned,badgeOrder:order,hiddenBadges:hidden}:{}),images,avatar:p.profileAvatar||'',banner:p.profileBanner||'',accent:p.profileAccent??'#b087ee',...accountCosmetics(p),...accountTheme(p),
+    return {...summary(p),achievements,sahaPlus:{active:Boolean(p.sahaPlus?.until>Date.now())},...(self?{badgeCollection:earned,badgeOrder:order,hiddenBadges:hidden}:{}),images,avatar:p.profileAvatar||'',banner:p.profileBanner||'',accent:p.profileAccent??'#b087ee',...accountCosmetics(p),...accountTheme(p),
       ...(p.siteJoinedAt?{siteJoinedAt:p.siteJoinedAt}:{}),
       bannerStyle:p.profileBannerStyle??'image',bannerColor:p.profileBannerColor??p.profileAccent??'#b087ee',
       cardTheme:p.profileCardTheme??'slate',presence:activity.state,
@@ -136,7 +148,10 @@ export function setupProfiles({app,store,identify,guard,onUpdate,presence,catalo
       const {font,ink,first,second}=data.displayStyle;
       patch.profileDisplayStyle={font,ink,first,second};
     }
-    if(['none','shine','float','starlight','aurora'].includes(data?.cardEffect))patch.profileCardEffect=data.cardEffect;
+    if(['none','shine','float','starlight','aurora'].includes(data?.cardEffect)){
+      if(['starlight','aurora'].includes(data.cardEffect)&&!(profile.sahaPlus?.until>Date.now()))return 'plusRequired';
+      patch.profileCardEffect=data.cardEffect;
+    }
     if(frames.includes(data?.frame))patch.profileFrame=data.frame;
     if(data?.customTheme===false){patch.profileThemeTop='';patch.profileThemeBottom='';}
     else if(data?.customTheme===true){
