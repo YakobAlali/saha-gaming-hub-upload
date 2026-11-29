@@ -26,10 +26,22 @@ export const uno = {
       ...Array.from({ length: 4 }, () => ['wild','wild']), ...Array.from({ length: 4 }, () => ['wild','draw4'])]);
     const index = deck.findIndex(card => /^\d$/.test(card[1]));
     const discard = deck.splice(index, 1);
-    return { ...base(players), deck, discard, color: discard[0][0], direction: 1, hands: players.map(() => deck.splice(-7)) };
+    return { ...base(players), deck, discard, color: discard[0][0], direction: 1, hands: players.map(() => deck.splice(-7)), unoSeat: null };
   },
   move(state, id, input) {
+    const seat = state.players.indexOf(id);
+    if (input === 'uno') {
+      if (state.unoSeat !== seat || seat < 0 || state.hands[seat]?.length !== 1) return null;
+      state.unoSeat = null;
+      state.effect = { type: 'uno' };
+      return state;
+    }
     if (!active(state, id)) return null;
+    if (state.unoSeat !== null) {
+      takeUno(state, state.unoSeat, 2);
+      state.effect = { type: 'unoPenalty' };
+      state.unoSeat = null;
+    }
     if (input === 'draw') {
       takeUno(state, state.turn);
       advance(state, state.direction);
@@ -44,6 +56,7 @@ export const uno = {
       if (card[1] === 'draw2' || card[1] === 'draw4') takeUno(state,(state.turn + state.direction + state.players.length) % state.players.length,card[1] === 'draw4' ? 4 : 2);
       return finish(state, [state.turn]);
     }
+    if (state.hands[state.turn].length === 1) state.unoSeat = state.turn;
     if (card[1] === 'reverse') state.direction *= -1;
     if (card[1] === 'reverse' && state.players.length === 2) return state;
     advance(state, state.direction);
@@ -56,6 +69,6 @@ export const uno = {
     const seat = state.players.indexOf(id);
     return view(state, id, { table: [option('', 'unoCard', [state.color,state.discard.at(-1)[1]])],
       hand: seat < 0 ? [] : state.hands[seat].map(cardLabel), counts: state.hands.map(hand => hand.length),
-      actions: active(state, id) ? [...unoOptions(state), option('draw','draw')] : [] });
+      actions: [...(state.unoSeat === seat ? [option('uno','unoCall')] : []), ...(active(state, id) ? [...unoOptions(state), option('draw','draw')] : [])] });
   }
 };

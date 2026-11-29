@@ -948,7 +948,7 @@ socket.on('room', next => {
         if (after.active) sound.play('turn');
       } else {
         const effect = after.effect?.type;
-        sound.play(['draw2','draw4','wild','reverse','skip','trump'].includes(effect) ? 'special' :
+        sound.play(['draw2','draw4','wild','reverse','skip','trump'].includes(effect) ? 'special' : ['uno','unoPenalty'].includes(effect) ? effect :
           ['roll','draw','card','move','hop','tile','capture','home'].includes(effect) ? effect : 'card');
         if (after.active && (!before.active || after.turn !== before.turn)) setTimeout(() => sound.play('turn'),180);
       }
